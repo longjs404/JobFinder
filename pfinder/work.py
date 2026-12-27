@@ -92,7 +92,7 @@ def search(body: dict = Body(...)):
     kind = body.get("work_type", "part")
     location = str(body.get("location", "")).strip()[:80]
     remote = body.get("remote") is True
-    if not words or kind not in TYPES:
+    if not words or not isinstance(kind, str) or kind not in TYPES:
         raise HTTPException(400, "请填写搜索方向并选择工作类型")
     query = " ".join(filter(None, [words, f"({TYPES[kind]})", location,
                                   "(远程 OR remote)" if remote else "", "-postdoc -博士后"]))
@@ -124,7 +124,10 @@ def save(body: dict = Body(...)):
         raise HTTPException(400, "未知申请状态或工作类型")
     checked_date(values["deadline"])
     values.update(canon=canonical_url(values["url"]), updated=now())
-    jid = int(body.get("id") or 0)
+    try:
+        jid = int(body.get("id") or 0)
+    except (TypeError, ValueError, OverflowError):
+        raise HTTPException(400, "岗位编号无效")
     with db.tx():
         if db.one("SELECT id FROM opportunities WHERE canon=? AND id<>?", (values["canon"], jid)):
             raise HTTPException(409, "此岗位已收录，请编辑原记录")
@@ -168,6 +171,9 @@ def share(mode: Literal["postdoc", "other"], jid: int, body: dict = Body(...)):
     key = [mode, row["canon"], target, kind]
     if kind in ("sentence", "paper", "review_note"):
         key.extend([text, extra.get("date")])
+    elif kind in ("task", "action", "note"):
+        # A different follow-up or revised interview note is a new delivery.
+        key.extend([text, extra.get("due"), extra.get("goal")])
     uid = "jobfinder-" + hashlib.sha256(repr(key).encode()).hexdigest()[:24]
     try:
         with db.tx():

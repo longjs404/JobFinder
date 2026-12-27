@@ -77,6 +77,17 @@ class TestFinder(unittest.TestCase):
             self.assertEqual(c.post(api,json=dict(target=dest,kind=kind,text=text)).status_code,200)
             self.assertEqual(len(list((hub.root/"inbox"/dest).glob("*.json"))),1)
 
+    def test_revised_delivery(self):
+        c = self.client
+        row = c.post("/api/work", json=dict(title="Two dates", url="https://example.org/two", work_type="part", status="new")).json()
+        url = "/api/share/other/" + str(row["id"])
+        Hub("reviewme").register("ReviewMe", "2.1.1", ["task"])
+        task = dict(kind="task", target="reviewme", goal="apply", due="2027-04-01", text="follow")
+        for value in [task,dict(task, due="2027-04-02"),dict(task, goal="interview"),dict(task, text="prepare")]:
+            self.assertFalse(c.post(url,json=value).json()["duplicate"])
+            self.assertTrue(c.post(url,json=value).json()["duplicate"])
+        self.assertEqual(c.post("/api/work/search",json=dict(keywords="GIS",work_type=[])).status_code,400)
+
     def test_goals(self):
         goals = [dict(id=k,title=k,progress=0.3,horizon=k) for k in ["week","year","3y"]]
         dest = work.hub.root/"reviewme/plan.json"
