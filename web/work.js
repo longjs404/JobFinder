@@ -13,6 +13,7 @@ function showPlans() {
   const cards = groups.map(([name, horizon, periods]) => {
     const goals = plan.goals.filter(g => periods.includes(g.horizon));
     const rows = goals.map(g => {
+      if(plan.draft) return '<div class="goal"><span>'+esc(g.title)+'</span><small>草稿</small></div>';
       const value = Math.round(Math.max(0,Math.min(1,Number(g.progress)||0))*100);
       return `<a class="goal" href="reviewme://goal?id=${encodeURIComponent(g.id)}"><span>${esc(g.title)}</span><b>${value}%</b><progress max="100" value="${value}"></progress></a>`;
     });
@@ -140,7 +141,7 @@ async function shareJob(mode,j){
     for(const [kind,label] of Object.entries(app.routes))routes[id+'/'+kind]=appLabels[id]+' · '+label;
   }
   if(!Object.keys(routes).length){location.hash='#/hub';toast('没有已登记的接收功能');return;}
-  const goals=finder.plan.goals;
+  const goals=finder.plan.draft ? [] : finder.plan.goals;
   workDialog('发送到 LinkHub',`<label>接收功能<select name="route" id="sendTo">${options(routes,'reviewme/task')}</select></label>
     <div class="small muted">${esc(j.title)} · 仅发送岗位名称、链接和下面确认的内容</div><div id="shareFields"></div>`,'发送', async data=>{
       const [target,kind]=data.route.split('/');

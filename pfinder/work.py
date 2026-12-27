@@ -7,9 +7,9 @@ from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Body, HTTPException
 
-from . import VERSION, db, pipeline
+from . import VERSION, db, pipeline, paths
 from .util import canonical_url, now
-from linkhub import Hub, clean_doi
+from linkhub import Hub, clean_doi, read
 
 router = APIRouter(prefix="/api")
 hub = Hub("jobfinder")
@@ -69,7 +69,14 @@ def capture(ex):
 
 @router.get("/finder")
 def info():
-    return dict(mode=db.get_meta("work_mode", "postdoc"), apps=hub.registry(), plan=hub.plan(),
+    plan = hub.plan()
+    # Optional local draft, never published or written back to ReviewMe.
+    if not plan["goals"] and not (hub.root / "reviewme/plan.json").exists():
+        draft = read(paths.ROOT / "data/plan-draft.json", "jobfinder-draft")
+        if isinstance(draft.get("goals"), list):
+            plan.update(draft=True, goals=[g for g in draft["goals"]
+                        if isinstance(g, dict) and isinstance(g.get("title"), str)])
+    return dict(mode=db.get_meta("work_mode", "postdoc"), apps=hub.registry(), plan=plan,
                 root=str(hub.root), search=db.get_meta("last_work_search", {}))
 
 

@@ -35,6 +35,15 @@ def main() -> None:
         config.update({"server": {"port": args.port}})
     url = f"http://127.0.0.1:{port}"
     if _in_use(port):
+        import json
+        import urllib.request
+        try:
+            with urllib.request.urlopen(url + "api/finder", timeout=2) as res:
+                if "mode" not in json.load(res):
+                    raise ValueError()
+        except (OSError, ValueError, TypeError):
+            print(f"端口 {port} 已被占用。请先在旧版的设置中退出服务，再启动 JobFinder。")
+            raise SystemExit(1)
         print(f"JobFinder 已在运行：{url}")
         if not args.no_browser:
             webbrowser.open(url)

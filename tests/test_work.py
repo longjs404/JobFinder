@@ -85,6 +85,16 @@ class TestFinder(unittest.TestCase):
         write(dest,dict(format="reviewme-plan",version=9,goals=goals))
         self.assertEqual(work.hub.plan()["goals"],[])
 
+    def test_draft_priority(self):
+        from unittest.mock import patch
+        from pfinder import paths
+        with tempfile.TemporaryDirectory() as local, patch.object(paths,"ROOT",Path(local)), patch.object(work,"hub",Hub("jobfinder",Path(local)/"hub")):
+            write(Path(local)/"data/plan-draft.json",dict(format="jobfinder-draft",version=1,goals=[{"title":"X","horizon":"year"}]))
+            self.assertTrue(work.info()["plan"]["draft"])
+            write(work.hub.root/"reviewme/plan.json",dict(format="reviewme-plan",version=1,goals=[]))
+            self.assertFalse(work.info()["plan"].get("draft"))
+            self.assertEqual(work.info()["plan"]["goals"],[])
+
     def test_capture(self):
         obj = dict(url="https://example.org/freelance", title="Design", description="Design support")
         self.assertEqual(work.capture(obj)["job_id"],work.capture(obj)["job_id"])
