@@ -1,0 +1,15 @@
+name: longjs_linkhub
+description: Shared LinkHub file protocol and three-horizon goals for the desktop apps.
+version: 1.0.0
+publish_to: none
+environment:
+  sdk: ^3.14.0
+dependencies:
+  flutter:
+    sdk: flutter
+  path: ^1.9.1
+  url_launcher: ^6.3.3
+  material_ui: ^1.1.0
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

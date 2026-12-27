@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>
+  body { width: 300px; font: 13px -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; margin: 0; color: #1f2937; }
+  header { background: #0f3d3e; color: #fff; padding: 10px 12px; font-weight: 600; display: flex; justify-content: space-between; }
+  main { padding: 10px 12px; }
+  .row { display: flex; align-items: center; justify-content: space-between; margin: 6px 0; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: #9ca3af; }
+  .ok { background: #10b981; } .warn { background: #f59e0b; }
+  button { width: 100%; margin-top: 6px; padding: 7px; border: 1px solid #d1d5db; background: #fff; border-radius: 6px; cursor: pointer; font: inherit; }
+  button.primary { background: #0f766e; color: #fff; border-color: #0f766e; }
+  .muted { color: #6b7280; font-size: 12px; word-break: break-all; }
+  .alert { background: #fef3c7; border: 1px solid #f59e0b; padding: 6px 8px; border-radius: 6px; margin: 6px 0; }
+  input { width: 100%; box-sizing: border-box; padding: 5px; border: 1px solid #d1d5db; border-radius: 4px; }
+  #result { margin-top: 6px; }
+</style>
+</head>
+<body>
+<header><span>JobFinder</span><span id="ver" class="muted" style="color:#a7f3d0"></span></header>
+<main>
+  <div class="row"><span><span id="dot" class="dot"></span><span id="conn">检查中…</span></span>
+    <label><input type="checkbox" id="enabled" style="width:auto"> 运行</label></div>
+  <div id="waiting"></div>
+  <div class="muted" id="current"></div>
+  <button class="primary" id="capture">收录当前页面为岗位</button>
+  <div id="result" class="muted"></div>
+  <button id="open">打开 JobFinder 控制台</button>
+  <button id="worker">显示工作窗口</button>
+  <details style="margin-top:8px"><summary class="muted">服务地址</summary>
+    <input id="server"><button id="save">保存</button></details>
+  <div class="muted" id="err" style="margin-top:6px"></div>
+</main>
+<script src="popup.js"></script>
+</body>
+</html>

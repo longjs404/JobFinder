@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "JobFinder Bridge",
+  "version": "3.0.0",
+  "description": "让本机的 JobFinder 用你自己的 Chrome（登录态、代理）打开招聘页并读取内容；遇到验证码由你手动完成。只与 127.0.0.1 通信。",
+  "permissions": ["tabs", "scripting", "storage", "alarms", "notifications", "contextMenus"],
+  "host_permissions": ["<all_urls>"],
+  "background": {"service_worker": "background.js"},
+  "action": {"default_popup": "popup.html", "default_title": "JobFinder"},
+  "icons": {"16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png"}
+}

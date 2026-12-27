@@ -1,0 +1,19 @@
+{
+  "reviewme": {
+    "task": "加入申请计划",
+    "review_note": "记入今日复盘"
+  },
+  "researchnote": {
+    "note": "保存岗位笔记",
+    "action": "创建跟进行动"
+  },
+  "interviewmate": {
+    "note": "准备面试资料"
+  },
+  "hydrospeak": {
+    "sentence": "收藏英文表达"
+  },
+  "litdesk": {
+    "paper": "定位相关论文"
+  }
+}

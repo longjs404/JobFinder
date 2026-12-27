@@ -1,0 +1,35 @@
+{
+  "_说明": "招聘网站定义。url 中的 {q} 会替换为设置里的关键词；per_keyword=false 表示整页抓取后再按主题过滤。executor: direct=服务端直连（快），browser=走你的 Chrome（需要登录/有 Cloudflare 的站），auto=先直连失败再改浏览器。verified 表示 2026-11 实测可用的 URL 格式。",
+  "boards": [
+    {"id": "nature_careers", "name": "Nature Careers", "kind": "rss", "url": "https://www.nature.com/naturecareers/jobsrss/?keywords={q}", "executor": "direct", "enabled": true, "verified": true},
+    {"id": "agu", "name": "AGU Career Center", "kind": "rss", "url": "https://findajob.agu.org/jobsrss/?keywords={q}", "executor": "direct", "enabled": true, "verified": true},
+    {"id": "the_unijobs", "name": "THE Unijobs", "kind": "rss", "url": "https://www.timeshighereducation.com/unijobs/jobsrss/?keywords={q}", "executor": "direct", "enabled": true, "verified": true},
+    {"id": "egu", "name": "EGU Jobs", "kind": "listing", "url": "https://www.egu.eu/jobs/", "per_keyword": false, "max_pages": 3, "executor": "direct", "enabled": true, "verified": true},
+    {"id": "csdms_hydro", "name": "CSDMS Hydrology Jobs", "kind": "listing", "url": "https://csdms.colorado.edu/wiki/Hydrology_Jobs", "per_keyword": false, "max_pages": 1, "executor": "direct", "enabled": true, "verified": true},
+    {"id": "csdms_terrestrial", "name": "CSDMS Terrestrial Jobs", "kind": "listing", "url": "https://csdms.colorado.edu/wiki/Terrestrial_Jobs", "per_keyword": false, "max_pages": 1, "executor": "direct", "enabled": true, "verified": true},
+    {"id": "earthworks", "name": "Earthworks Jobs", "kind": "listing", "url": "https://www.earthworks-jobs.com/?order=posted", "per_keyword": false, "max_pages": 3, "executor": "direct", "enabled": true, "verified": true},
+    {"id": "josh", "name": "Josh's Water Jobs", "kind": "listing", "url": "https://www.joshswaterjobs.com/jobs/?search={q}", "keywords": ["postdoc", "postdoctoral", "post-doc"], "max_pages": 2, "executor": "direct", "enabled": true, "verified": true},
+    {"id": "ethz", "name": "ETH Zurich 职位门户", "kind": "listing", "url": "https://jobs.ethz.ch/?lang=en", "per_keyword": false, "max_pages": 1, "executor": "direct", "enabled": true, "verified": true},
+    {"id": "linkedin", "name": "LinkedIn", "kind": "linkedin", "enabled": true, "verified": true},
+    {"id": "jobs_ac_uk", "name": "jobs.ac.uk", "kind": "listing", "url": "https://www.jobs.ac.uk/search/?keywords={q}", "max_pages": 2, "executor": "browser", "enabled": true, "verified": false},
+    {"id": "euraxess", "name": "EURAXESS", "kind": "listing", "url": "https://euraxess.ec.europa.eu/jobs/search?keywords={q}", "max_pages": 2, "executor": "browser", "enabled": true, "verified": false},
+    {"id": "academicpositions", "name": "AcademicPositions（水文）", "kind": "listing", "url": "https://academicpositions.com/jobs/field/hydrology", "per_keyword": false, "max_pages": 2, "executor": "browser", "enabled": true, "verified": true},
+    {"id": "academicpositions_pd", "name": "AcademicPositions（博后·水文地质）", "kind": "listing", "url": "https://academicpositions.com/jobs/position/post-doc/field/hydrogeology", "per_keyword": false, "max_pages": 1, "executor": "browser", "enabled": false, "verified": true},
+    {"id": "scholarshipdb", "name": "ScholarshipDB（水文博后）", "kind": "listing", "url": "https://scholarshipdb.net/hydrology-postdoc-scholarships", "per_keyword": false, "max_pages": 2, "executor": "browser", "enabled": true, "verified": true},
+    {"id": "academictransfer", "name": "AcademicTransfer（荷兰）", "kind": "listing", "url": "https://www.academictransfer.com/en/jobs/?q={q}", "max_pages": 1, "executor": "browser", "enabled": true, "verified": true}
+  ],
+  "ats_sites": [
+    {"domain": "apply.interfolio.com", "name": "Interfolio（美国高校常用）"},
+    {"domain": "myworkdayjobs.com", "name": "Workday"},
+    {"domain": "varbi.com", "name": "Varbi（瑞典高校）"},
+    {"domain": "jobbnorge.no", "name": "Jobbnorge（挪威高校）"},
+    {"domain": "umantis.com", "name": "Umantis（德语区研究所）"},
+    {"domain": "jobs.ac.uk", "name": "jobs.ac.uk"},
+    {"domain": "euraxess.ec.europa.eu", "name": "EURAXESS"},
+    {"domain": "academicpositions.com", "name": "AcademicPositions"},
+    {"domain": "academictransfer.com", "name": "AcademicTransfer"},
+    {"domain": "peopleadmin.com", "name": "PeopleAdmin"},
+    {"domain": "taleo.net", "name": "Taleo"},
+    {"domain": "successfactors.eu", "name": "SuccessFactors"}
+  ]
+}

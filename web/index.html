@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JobFinder · 找工作</title>
+<link rel="icon" href="/static/favicon.png">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="shell">
+  <nav class="rail" aria-label="主导航">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><path d="M16 3c-4 6-9 11-9 16a9 9 0 0 0 18 0c0-5-5-10-9-16z" fill="#5EEAD4"/><path d="M9 21c2.5 1.6 4.5 1.6 7 0s4.5-1.6 7 0" stroke="#0E3B3D" stroke-width="2" fill="none"/></svg>
+      <div><b>JobFinder</b><small>找工作</small></div>
+    </div>
+    <div class="modes" aria-label="求职模式">
+      <button type="button" data-mode="postdoc">找博后</button>
+      <button type="button" data-mode="other">找其他工作</button>
+    </div>
+    <a href="#/work" data-page="work" hidden>其他工作与副业</a>
+    <a href="#/overview" data-page="overview">总览</a>
+    <a href="#/jobs" data-page="jobs">岗位</a>
+    <a href="#/pis" data-page="pis">PI 画像</a>
+    <a href="#/watch" data-page="watch">关注 PI <span class="pip" id="watchPip" hidden></span></a>
+    <a href="#/sources" data-page="sources">数据源</a>
+    <a href="#/tasks" data-page="tasks">任务队列</a>
+    <a href="#/hub" data-page="hub">LinkHub 联动</a>
+    <a href="#/settings" data-page="settings">设置</a>
+    <div class="rail-foot">
+      <div class="conn" id="conn"><span class="led"></span><span id="connText">检查中</span></div>
+      <div class="queue" id="queueText"></div>
+    </div>
+  </nav>
+  <main class="main">
+    <aside id="horizons" aria-label="我的规划"></aside>
+    <div id="alerts"></div>
+    <section id="view" tabindex="-1"></section>
+  </main>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<dialog id="dlg"><form method="dialog" class="dlg-body" id="dlgBody"></form></dialog>
+<script src="/static/work.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>
