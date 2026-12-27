@@ -157,11 +157,4 @@ async function shareJob(mode,j){
   }
   $('#sendTo').onchange=fields;fields();
 }
-async function viewHub(v){
-  await refreshFinder();if(S.page!=='hub')return;
-  v.innerHTML=`<div class="page-head"><div><h1>LinkHub</h1><p>共用目录 · ${esc(finder.root)}</p></div><button class="btn" id="hubRefresh">重新检查</button></div>
-    ${Object.entries(finder.apps).map(([id,a])=>`<article class="workitem"><strong>${appLabels[id]} ${esc(a.version)}</strong>
-    <p>${a.registered?Object.values(a.routes).map(esc).join(' · ')||'未登记可接收的功能':'未登记，请在电脑上启动应用并检查联动目录'}</p>
-    ${id==='reviewme' && !a.routes.task?'请使用支持接收待办的 ReviewMe 版本并重新登记。':''}</article>`).join('')}`;
-  $('#hubRefresh').onclick=()=>viewHub(v);
-}
+async function viewHub(){location.replace('/linkhub')}

@@ -17,10 +17,11 @@ from .bridge import bridge
 from .enrich import profile as pi_profile
 from .util import canonical_url, jdump, jload, now
 
-from . import work
+from . import console, work
 
 app = FastAPI(title="JobFinder", version=VERSION)
 app.include_router(work.router)
+app.include_router(console.router)
 
 
 # ------------------------------------------------------------------ 安全

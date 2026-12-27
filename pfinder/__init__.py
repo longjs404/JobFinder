@@ -7,4 +7,4 @@
   分类、PI 识别与画像（OpenAlex / ORCID 公开 API）。
 """
 
-VERSION = "3.0.1"
+VERSION = "3.1.0"

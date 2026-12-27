@@ -29,16 +29,18 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--no-browser", action="store_true")
     ap.add_argument("--port", type=int, default=0)
+    ap.add_argument("--linkhub", action="store_true", help="打开统一管理工作台")
     args = ap.parse_args()
     port = args.port or int(config.get("server.port", 8766))
     if args.port and args.port != config.get("server.port"):
         config.update({"server": {"port": args.port}})
     url = f"http://127.0.0.1:{port}"
+    page = url + ("/linkhub" if args.linkhub else "/")
     if _in_use(port):
         import json
         import urllib.request
         try:
-            with urllib.request.urlopen(url + "api/finder", timeout=2) as res:
+            with urllib.request.urlopen(url + "/api/finder", timeout=2) as res:
                 if "mode" not in json.load(res):
                     raise ValueError()
         except (OSError, ValueError, TypeError):
@@ -46,17 +48,17 @@ def main() -> None:
             raise SystemExit(1)
         print(f"JobFinder 已在运行：{url}")
         if not args.no_browser:
-            webbrowser.open(url)
+            webbrowser.open(page)
         return
 
     def opener():
         for _ in range(60):
             if _in_use(port):
-                webbrowser.open(url)
+                webbrowser.open(page)
                 return
             time.sleep(0.25)
 
-    if not args.no_browser and config.get("server.open_browser", True):
+    if not args.no_browser and (args.linkhub or config.get("server.open_browser", True)):
         threading.Thread(target=opener, daemon=True).start()
     print("=" * 60)
     print(f"  JobFinder {VERSION}")

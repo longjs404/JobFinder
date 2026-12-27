@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LinkHub · 工作台</title><link rel="stylesheet" href="/static/hub.css">
+<link rel="icon" href="/static/hub.svg"></head>
+<body>
+<header><div class="wrap bar"><h1><img src="/static/hub.svg" width="35" height="35" alt=""> LinkHub</h1>
+<nav><button aria-current="page" data-tab="home">工作台</button><button data-tab="sync">同步配置</button><button data-tab="network">目录与端口</button></nav>
+<a href="/">打开 JobFinder ↗</a></div></header>
+<main class="wrap">
+<div id="msg" role="status" hidden></div>
+<section id="home">
+<div class="heading"><div><h2>我的规划</h2><p id="stamp">正在读取共享目录…</p></div><a class="btn" href="reviewme://plan?period=week">在 ReviewMe 管理 ↗</a></div>
+<div id="goals" class="grid"></div>
+<div class="heading"><div><h2>我的应用 <small id="count"></small></h2><p>查看后台运行状态、收件箱与可用的联动功能。</p></div>
+<div class="buttons"><button id="refresh">刷新</button><button class="main" id="all">全部后台运行</button></div></div>
+<div id="apps" class="grid"></div>
+</section>
+<section id="sync" hidden>
+<div class="heading"><div><h2>同步配置</h2><p>本机独立保存配置，确认后再通过连接码应用到各软件。</p></div></div>
+<div class="split"><aside id="cloud"></aside><article class="editor">
+<div id="caption"></div>
+<form id="form" autocomplete="off">
+<div class="fieldgrid" id="inputs"></div>
+<div class="buttons"><button class="main" type="submit">保存本机方案</button><button type="button" id="copy">复制连接码</button><button type="button" id="target">打开应用 ↗</button><button type="button" id="forget">删除本机方案</button></div>
+</form>
+<details><summary>从已有连接码导入</summary>
+<p>仅导入同步参数，不导入大模型等额外信息。确认导入会替换当前应用在 LinkHub 中保存的方案。</p>
+<label>已有连接码<input id="code" type="password" autocomplete="new-password" placeholder="RN1. 或 HS1."></label><button id="import">导入并保存</button></details>
+<p class="help">保存后点击复制，在对应应用的同步设置中导入连接码。连接码含凭据，使用后请清空剪贴板。此处的凭据绑定当前 Windows 账户，不会从原程序自动提取。</p>
+</article></div>
+</section>
+<section id="network" hidden>
+<div class="heading"><h2>目录与端口</h2></div><article><h3>唯一联动目录</h3><p class="path" id="root"></p><p>目标、活动与收件箱共用这个目录。凭据不会存入此目录。</p></article>
+<article><h3>桌面服务</h3><div id="ports"></div>
+<p>ReviewMe、LitDesk 和 LinkHub 使用本机文件联动。以下两项是可选的跨设备同步服务，启动后可能允许局域网访问。手机配对以 InterviewMate 显示的二维码为准。</p><div id="services" class="buttons"></div></article>
+</section>
+</main><script src="/static/hub.js"></script></body></html>
