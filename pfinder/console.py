@@ -100,7 +100,7 @@ def validate(app, body, existing):
     base=existing.get(app,{})
     if body.get('reuse'):
         source=existing.get(body['reuse'],{})
-        if body['reuse']==app or source.get('mode') not in ('oss','both'):
+        if body['reuse'] not in CLOUD or body['reuse']==app or source.get('mode') not in ('oss','both'):
             raise ValueError('来源没有可用的 OSS 方案')
         if body.get('mode') not in ('oss','both') or body.get('code'):
             raise ValueError('请先选择 OSS 同步')
@@ -243,7 +243,7 @@ def status():
     im=portable(parent,'InterviewMate')
     mobile=port(im.parent/'userdata/settings.json','lan',8796) if im else 8796
     services=[dict(id=k,name=n,installed=bool(service_exe(n)),running=n.lower()+'.exe' in names) for k,n in SERVICES.items()]
-    ports=[('JobFinder · LinkHub','TCP '+str(config.get('server.port',8766))),
+    ports=[('本地大模型 · 仅本机','TCP 18798'),('JobFinder · LinkHub','TCP '+str(config.get('server.port',8766))),
            ('InterviewMate · 手机','TCP '+str(mobile)+' · UDP 8797'),
            ('ResearchNoteHub · 可选','TCP '+str(port(parent/'ResearchNoteHub/ResearchNoteHub.json','',8764))),
            ('HydroSpeakHub · 可选','TCP '+str(port(parent/'HydroSpeakHub/hub_data/config.json','server',8790)))]
@@ -274,6 +274,14 @@ async def manage(action:str,request:Request):
         body=json.loads(payload or b'{}')
         if not isinstance(body,dict):raise ValueError('无效参数')
         app=body.pop('app','')
+        if action.startswith('transfer-'):
+            from . import transfer
+            from starlette.concurrency import run_in_threadpool
+            try:
+                payload=await run_in_threadpool(transfer.snapshots,action[9:],body)
+                return JSONResponse(payload,headers={'Cache-Control':'no-store'})
+            except Exception as e:
+                raise HTTPException(400,transfer.public_error(e)) from None
         if action=='status':
             from starlette.concurrency import run_in_threadpool
             return JSONResponse(await run_in_threadpool(status),headers={'Cache-Control':'no-store'})
@@ -292,9 +300,12 @@ async def manage(action:str,request:Request):
                 cmd=[str(exe)]
             subprocess.Popen(cmd,cwd=Path(cmd[-1]).parent,creationflags=subprocess.CREATE_NO_WINDOW)
             return {'ok':True}
-        if app not in CLOUD:raise ValueError('该应用没有独立的 OSS 配置')
+        if app not in (*CLOUD,'backup'):raise ValueError('该应用没有独立的 OSS 配置')
         with LOCK:
             saved=load()
+            if app=='backup' and (action=='copy' or body.get('code') or
+                                  (action=='save' and body.get('mode')!='oss')):
+                raise ValueError('整套备份请单独填写 OSS 参数')
             if action=='save':
                 saved[app]=validate(app,body,saved)
                 save(saved)

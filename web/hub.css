@@ -3,3 +3,14 @@
 [hidden]{display:none!important}.badge{white-space:nowrap}.app{min-width:0}.app h3{overflow-wrap:anywhere}.row{flex-wrap:wrap}#services{margin:18px 0 0}#forget{color:#a44a23}#apps .routes{font-size:12px;margin:0 0 10px;color:#47716c}
 @media(min-width:961px) and (max-width:1120px){article{padding:14px}.app img{width:34px;height:34px}.top,.app{gap:6px}.app h3{font-size:15px}}
 @media(max-width:420px){.app img{width:35px;height:35px}.app{gap:6px}.app h3{font-size:15px}.bar a{font-size:13px}nav button{font-size:13px;padding:7px}.bottom{flex-wrap:wrap}}
+
+.vaultStatus{background:#123f45;color:white;margin-bottom:16px;border:none}
+.vaultStatus p,.vaultStatus small{color:#cbe6e6}.vaultStatus[data-state=error]{background:#783f2d}
+#vFile,#selectedFile{font-size:13px;overflow-wrap:anywhere}.vaultGrid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.vaultGrid h3{margin-bottom:16px}
+#vault label{display:block;font-size:14px;margin:10px 0}
+#vault input:not([type=checkbox]),#vault select{display:block;margin-top:5px;width:100%;font:inherit;min-width:0;border:1px solid #bfd4d2;border-radius:8px;background:#fafdfc;color:#18343a;padding:10px}
+#vault .check{display:flex;align-items:center;gap:8px;color:#395e60}#vault input[type=checkbox]{width:17px;height:17px;margin:0}
+#vault .buttons{margin:21px 0 12px}.textBtn{padding:0;background:none;border:0;font-weight:500;font-size:13px}
+.restore{color:#92421d;border-color:#dda385}.vaultExtra{margin:15px 0;border:1px solid #dae5e3;background:white;padding:18px 21px;border-radius:12px}.vaultExtra p{margin:12px 0}
+#aiInfo{margin:13px 0}#aiBox{margin-top:16px}#modelBadge{color:#116c66}.bar nav{overflow-x:auto}
+@media(max-width:840px){.vaultGrid{grid-template-columns:1fr}nav{flex-wrap:wrap}#vault input,#vault select{font-size:16px}}

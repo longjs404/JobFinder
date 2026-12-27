@@ -10,7 +10,8 @@ import re
 
 import httpx
 
-from . import config
+from urllib.parse import urlsplit
+from . import config, engine
 from .netclient import _proxy
 
 PRESETS = {
@@ -22,22 +23,34 @@ PRESETS = {
 }
 
 
+def custom():
+    url = config.get('llm.base_url') or ''
+    if not (config.get('llm.enabled') and url and config.get('llm.model')):
+        return False
+    return bool((config.get('llm.api_key') or '').strip()) or urlsplit(url).hostname in ('localhost','127.0.0.1','::1')
+
+
 def enabled() -> bool:
-    return bool(config.get("llm.enabled") and config.get("llm.base_url") and config.get("llm.model"))
+    return custom() or engine.enabled()
 
 
 def chat(system: str, user: str, max_tokens: int = 900, temperature: float = 0.2) -> str:
     if not enabled():
         raise RuntimeError("未配置大模型")
-    base = config.get("llm.base_url").rstrip("/")
+    configured = custom()
+    if not configured:
+        engine.prepare()
+    base = config.get("llm.base_url").rstrip("/") if configured else engine.URL
     headers = {"Content-Type": "application/json"}
-    if config.get("llm.api_key"):
+    if configured and config.get("llm.api_key"):
         headers["Authorization"] = f"Bearer {config.get('llm.api_key')}"
-    body = {"model": config.get("llm.model"), "messages": [{"role": "system", "content": system},
+    body = {"model": config.get("llm.model") if configured else engine.ALIAS, "messages": [{"role": "system", "content": system},
                                                          {"role": "user", "content": user}],
             "temperature": temperature, "max_tokens": max_tokens}
-    local = "127.0.0.1" in base or "localhost" in base
+    local = urlsplit(base).hostname in ("127.0.0.1", "localhost", "::1")
     kw = {"timeout": float(config.get("llm.timeout_s", 60))}
+    if local:
+        kw.update(trust_env=False, timeout=150.0)
     if not local and _proxy():
         kw["proxy"] = _proxy()
     with httpx.Client(**kw) as c:

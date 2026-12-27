@@ -1,75 +1,13 @@
-"""JobFinder 启动入口。
+# JobFinder 3.2 · 求职与 LinkHub 工作台
 
-用法：python run.py [--no-browser] [--port 8766]
-"""
-from __future__ import annotations
+JobFinder 提供博后和其他工作两种入口，集中管理职位、研究团队和跟进任务。LinkHub 在同一个本机服务中连接 ReviewMe、ResearchNote、LitDesk、HydroSpeak、InterviewMate 和 JobFinder。工作台显示 ReviewMe 的短期、中期、长期目标。
 
-import argparse
-import socket
-import sys
-import threading
-import time
-import webbrowser
-from pathlib import Path
+## 快速开始
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-
-
-def _in_use(port: int) -> bool:
-    try:
-        with socket.create_connection(("127.0.0.1", port), timeout=0.5):
-            return True
-    except OSError:
-        return False
-
-
-def main() -> None:
-    from pfinder import VERSION, config
-
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--no-browser", action="store_true")
-    ap.add_argument("--port", type=int, default=0)
-    args = ap.parse_args()
-    port = args.port or int(config.get("server.port", 8766))
-    if args.port and args.port != config.get("server.port"):
-        config.update({"server": {"port": args.port}})
-    url = f"http://127.0.0.1:{port}"
-    if _in_use(port):
-        import json
-        import urllib.request
-        try:
-            with urllib.request.urlopen(url + "api/finder", timeout=2) as res:
-                if "mode" not in json.load(res):
-                    raise ValueError()
-        except (OSError, ValueError, TypeError):
-            print(f"端口 {port} 已被占用。请先在旧版的设置中退出服务，再启动 JobFinder。")
-            raise SystemExit(1)
-        print(f"JobFinder 已在运行：{url}")
-        if not args.no_browser:
-            webbrowser.open(url)
-        return
-
-    def opener():
-        for _ in range(60):
-            if _in_use(port):
-                webbrowser.open(url)
-                return
-            time.sleep(0.25)
-
-    if not args.no_browser and config.get("server.open_browser", True):
-        threading.Thread(target=opener, daemon=True).start()
-    print("=" * 60)
-    print(f"  JobFinder {VERSION}")
-    print(f"  界面：{url}")
-    print("  关闭本窗口即退出程序")
-    print("=" * 60, flush=True)
-    import uvicorn
-    from pfinder.server import app
-    uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
-
-
-if __name__ == "__main__":
-    main()
+- Windows 便携版可在 JobFinder 目录双击 启动.bat，或从相邻的 LinkHub 目录打开 LinkHub.cmd。请先解压全部文件。
+- 从源码运行需要 Python 3.10 或更高版本。先在独立环境执行 python -m pip install -r requirements.txt，再运行 python run.py --linkhub。仅需后台服务时使用 python run.py --no-browser。
+- 默认访问 [求职界面](http://127.0.0.1:8766/) 和 [LinkHub](http://127.0.0.1:8766/linkhub)。采集需要登录的内容时请阅读[求职说明](使用说明.md)，并在本机浏览器加载 chrome_extension。
+- [本地与 OSS 加密备份、换机恢复、本机模型](docs/LinkHub-迁移.md) · [工作台与同步配置](docs/LinkHub.md) · [联动约定](docs/LINKAGE.md)
 
 ## Windows 桌面后台运行
 

@@ -56,7 +56,7 @@ function editor(){
  (review?'':field('urls','Hub 地址 · 多个用空格分隔','hub wide','http://主机地址:端口')+field('token','Hub 令牌',hs?'wide':'hub wide','',true))+
  (hs?'':field('password','原有同步加密口令 · 选填','wide','请勿更改已有数据的口令',true));
  const mode=$('[name=mode]');
- const source=$('[name=reuse]');
+ const source=$('#inputs [name=reuse]');
  const toggle=()=>{
   if(source&&mode.value==='hub')source.value='';
   for(const e of document.querySelectorAll('#inputs .hub,#inputs .oss')){

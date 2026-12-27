@@ -737,8 +737,8 @@ function paintSettings(v) {
       <label class="check"><input type="checkbox" id="sAuto" ${c.enrich.auto ? 'checked' : ''}> 自动为新识别的 PI 画像</label>
       <label class="check"><input type="checkbox" id="sHome" ${c.enrich.homepage_search ? 'checked' : ''}> 用搜索引擎找 PI 主页</label></div></div>
     <hr class="sep">
-    <div class="form-sec"><h3>大模型（可选）</h3><p>用于岗位中文摘要和套磁邮件草稿。支持任何 OpenAI 兼容接口，不填也能正常使用其他全部功能。</p>
-      <div class="fgrid"><label class="check"><input type="checkbox" id="sLlm" ${c.llm.enabled ? 'checked' : ''}> 启用</label>
+    <div class="form-sec"><h3>大模型</h3><p>便携版默认在本机生成岗位摘要和套磁邮件草稿。在 <a href="/linkhub">LinkHub 的目录与端口</a> 中管理本机模型。启用并填写下方接口后优先使用自定义服务。使用云端接口时，相关内容会发给该服务。</p>
+      <div class="fgrid"><label class="check"><input type="checkbox" id="sLlm" ${c.llm.enabled ? 'checked' : ''}> 启用自定义接口</label>
       <label>预设<select id="sPre"><option value="">选择后自动填写</option><option value="deepseek">DeepSeek</option><option value="qwen">通义千问</option><option value="kimi">Kimi</option><option value="zhipu">智谱</option><option value="ollama">本地 Ollama</option></select></label>
       <label>接口地址<input type="text" id="sUrl" value="${esc(c.llm.base_url)}"></label><label>模型名<input type="text" id="sModel" value="${esc(c.llm.model)}"></label>
       <label>API key<input type="text" id="sApi" value="${esc(c.llm.api_key)}"></label>

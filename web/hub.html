@@ -4,7 +4,7 @@
 <link rel="icon" href="/static/hub.svg"></head>
 <body>
 <header><div class="wrap bar"><h1><img src="/static/hub.svg" width="35" height="35" alt=""> LinkHub</h1>
-<nav><button aria-current="page" data-tab="home">工作台</button><button data-tab="sync">同步配置</button><button data-tab="network">目录与端口</button></nav>
+<nav><button aria-current="page" data-tab="home">工作台</button><button data-tab="sync">同步配置</button><button data-tab="vault">备份与恢复</button><button data-tab="network">目录与端口</button></nav>
 <a href="/">打开 JobFinder ↗</a></div></header>
 <main class="wrap">
 <div id="msg" role="status" hidden></div>
@@ -12,7 +12,7 @@
 <div class="heading"><div><h2>我的规划</h2><p id="stamp">正在读取共享目录…</p></div><a class="btn" href="reviewme://plan?period=week">在 ReviewMe 管理 ↗</a></div>
 <div id="goals" class="grid"></div>
 <div class="heading"><div><h2>我的应用 <small id="count"></small></h2><p>查看后台运行状态、收件箱与可用的联动功能。</p></div>
-<div class="buttons"><button id="refresh">刷新</button><button class="main" id="all">全部后台运行</button></div></div>
+<div class="buttons"><button data-tab="vault">备份与恢复</button><button id="refresh">刷新</button><button class="main" id="all">全部后台运行</button></div></div>
 <div id="apps" class="grid"></div>
 </section>
 <section id="sync" hidden>
@@ -29,9 +29,48 @@
 <p class="help">保存后点击复制，在对应应用的同步设置中导入连接码。连接码含凭据，使用后请清空剪贴板。此处的凭据绑定当前 Windows 账户，不会从原程序自动提取。</p>
 </article></div>
 </section>
+<section id="vault" hidden>
+<div class="heading"><div><h2>备份与恢复</h2><p>六款软件共用一个加密包，包含数据库、设置、附件、规划和联动收件箱。</p></div><button id="reloadVault">刷新记录</button></div>
+<article class="vaultStatus" aria-live="polite"><div class="row"><h3 id="vState">准备备份</h3><small id="vTime"></small></div>
+<p id="vProgress">首次使用请设置独立的迁移密码。</p><div id="vFile"></div></article>
+<div class="vaultGrid">
+<article><h3>新建备份</h3>
+<label>本地备份文件夹<input id="folder" placeholder="输入本地绝对路径" autocomplete="off"></label>
+<button id="defaultFolder" class="textBtn">使用默认路径</button>
+<label>迁移密码<input id="vaultKey" type="password" maxlength="256" placeholder="至少 10 个字符" autocomplete="new-password"></label>
+<label>新密码确认<input id="vaultRepeat" type="password" maxlength="256" autocomplete="new-password" placeholder="新建备份时再次输入"></label>
+<label class="check"><input id="rememberKey" type="checkbox">在此 Windows 账户下加密记住密码</label>
+<div class="buttons"><button id="backupLocal" class="main">一键本地备份</button><button id="backupCloud">备份并上传 OSS</button></div>
+<p>本地和 OSS 都使用同一迁移密码。请另行保管，丢失后无法找回。备份前请结束录音和编辑。</p>
+<button id="forgetKey" class="textBtn">清除本机记忆的迁移密码</button>
+</article>
+<article><h3>从备份恢复</h3>
+<label>备份来源<select id="origin"><option value="local">本地文件夹</option><option value="oss">阿里云 OSS</option></select></label>
+<label>可用记录<select id="versions"></select></label>
+<div id="selectedFile"></div>
+<label>原迁移密码<input id="restoreKey" type="password" placeholder="已记住时可留空" autocomplete="off"></label>
+<div class="buttons"><button id="verifyFile">先验证</button><button id="restoreFile" class="restore">一键恢复</button></div>
+<p>先从托盘退出五个客户端，保持 LinkHub 打开。验证通过后会自动备份现有数据、替换同名文件并重启 JobFinder。新增的独立文件会保留。</p>
+<p>请只恢复自己创建的备份。换机先解压便携程序包，再选择含 .lhb 文件的文件夹或配置原 OSS 位置。</p>
+</article></div>
+<details class="vaultExtra"><summary>配置备份专用 OSS</summary>
+<p>只上传加密后的文件。使用与同步数据分开的目录。新设备请重新填写或复用已有的存储桶配置。</p>
+<form id="bucketForm" autocomplete="off"><div class="fieldgrid">
+<label class="wide">配置来源<select id="backupSource" name="reuse"></select></label>
+<label class="connection">Endpoint<input name="endpoint" placeholder="oss-cn-beijing.aliyuncs.com"></label>
+<label class="connection">地域<input name="region" placeholder="留空自动识别"></label>
+<label class="connection">Bucket<input name="bucket"></label>
+<label>备份前缀<input name="prefix" value="linkhub-backup/"></label>
+<label class="connection">AccessKey ID<input type="password" autocomplete="new-password" name="key"></label>
+<label class="connection">AccessKey Secret<input type="password" autocomplete="new-password" name="secret"></label>
+</div><button class="main">保存备份位置</button></form>
+</details>
+<details class="vaultExtra"><summary>迁移范围和注意事项</summary>
+<p>备份包含私人资料。缓存、模型文件、软件本体、日志和外部 EndNote 原库不在包内。请单独带走 .enl、同名 .Data 目录及外链文献。软件独有的 Windows 加密凭据在新账户可能需要重新填写。LinkHub 同步方案会在新设备重新加密。</p></details>
+</section>
 <section id="network" hidden>
 <div class="heading"><h2>目录与端口</h2></div><article><h3>唯一联动目录</h3><p class="path" id="root"></p><p>目标、活动与收件箱共用这个目录。凭据不会存入此目录。</p></article>
-<article><h3>桌面服务</h3><div id="ports"></div>
+<article id="aiBox"><div class="row"><h3>本机大模型</h3><b id="modelBadge"></b></div><p id="aiInfo"></p><div class="buttons"><button id="startAi" class="main">启动模型</button><button id="stopAi">暂停模型</button></div></article><article><h3>桌面服务</h3><div id="ports"></div>
 <p>ReviewMe、LitDesk 和 LinkHub 使用本机文件联动。以下两项是可选的跨设备同步服务，启动后可能允许局域网访问。手机配对以 InterviewMate 显示的二维码为准。</p><div id="services" class="buttons"></div></article>
 </section>
-</main><script src="/static/hub.js"></script></body></html>
+</main><script src="/static/hub.js"></script><script src="/static/vault.js"></script></body></html>

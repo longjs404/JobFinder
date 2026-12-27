@@ -17,7 +17,7 @@ from .bridge import bridge
 from .enrich import profile as pi_profile
 from .util import canonical_url, jdump, jload, now
 
-from . import console, work
+from . import console, engine, work
 
 app = FastAPI(title="JobFinder", version=VERSION)
 app.include_router(work.router)
@@ -45,6 +45,10 @@ async def guard(request: Request, call_next):
 def _startup():
     db.init()
     work.register()
+    try:
+        engine.start()
+    except OSError:
+        db.add_log("warn", "linkhub", "本机模型不可用，可检查便携模型目录")
     institutions.load()
     n = pipeline.import_watch_seed()
     if n:
@@ -721,5 +725,13 @@ def export(kind: str, scope: str = "visible"):
 
 @app.post("/api/shutdown")
 def shutdown():
-    threading.Timer(0.5, lambda: os._exit(0)).start()
+    from . import transfer
+    if transfer.active():
+        raise HTTPException(409, '备份或恢复尚未完成')
+    def finish():
+        try:
+            engine.stop()
+        finally:
+            os._exit(0)
+    threading.Timer(0.5, finish).start()
     return {"ok": True}

@@ -1,0 +1,233 @@
+"""Local backup actions. The web service is stopped only for a confirmed restore."""
+from pathlib import Path
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from datetime import datetime
+from . import paths, work, console, db, config, engine
+from .snapshots import (BackupError, Remote, PATTERN, roots, safe_folder, archive,
+                        unpack, check_required, replace_data)
+from suite_background import APPS
+
+LOCK = threading.RLock()
+BUSY = False
+STATE = paths.DATA_DIR/'linkhub-transfer.json'
+DEVICE = paths.DATA_DIR/'linkhub-device.dpapi'
+DEFAULT = paths.ROOT.parent/'LinkHub'/'备份'
+
+
+def active():
+    return BUSY
+
+
+def progress(message,stage='working',file=''):
+    status=dict(stage=stage,message=message,file=file,time=datetime.now().isoformat(timespec='seconds'))
+    tmp=STATE.with_suffix('.new')
+    tmp.write_text(json.dumps(status,ensure_ascii=False),'utf8')
+    tmp.replace(STATE)
+
+
+def device():
+    if not DEVICE.is_file():return {}
+    try:return json.loads(console.protect(DEVICE.read_bytes(),True))
+    except (ValueError,OSError):return {}
+
+
+def options():
+    prefs=device()
+    try:status=json.loads(STATE.read_text('utf8'))
+    except (ValueError,OSError):status={}
+    if status.get('stage') in ('working','restarting') and not active():
+        status=dict(stage='error',message='上次操作未结束，请先检查备份文件和恢复记录')
+    return dict(folder=prefs.get('folder',str(DEFAULT)),remembered=bool(prefs.get('password')),
+                default=str(DEFAULT),status=status,busy=active())
+
+
+def remember(folder,password,keep):
+    value=dict(folder=str(folder),password=password if keep else '')
+    raw=json.dumps(value).encode()
+    data=console.protect(raw)
+    if console.protect(data,True)!=raw:raise BackupError('本机加密校验失败')
+    tmp=DEVICE.with_suffix('.new')
+    tmp.write_bytes(data)
+    tmp.replace(DEVICE)
+
+
+def source_folder(body):
+    value=body.get('folder') or options()['folder']
+    if not isinstance(value,str):raise BackupError('请选择本地文件夹')
+    return safe_folder(value,roots(paths.ROOT,work.hub.root))
+
+
+def get_remote():
+    with console.LOCK:
+        p=console.load().get('backup',{})
+    if p.get('mode')!='oss':raise BackupError('请先在备份与恢复页面保存专用 OSS 方案')
+    return Remote(p)
+
+
+def listing(folder):
+    if not folder.exists():return []
+    return sorted([dict(name=p.name,size=p.stat().st_size) for p in folder.glob('LinkHub-*.lhb')
+                   if PATTERN.fullmatch(p.name) and p.is_file() and not p.is_symlink() and p.resolve()==p],
+                  key=lambda v:v['name'],reverse=True)
+
+
+def check_idle():
+    running=console.processes()
+    clients=[name for name in APPS if name.lower()+'.exe' in running]
+    if clients:raise BackupError('请从托盘退出后恢复：'+'、'.join(clients))
+    if db.val("SELECT COUNT(*) FROM tasks WHERE state IN ('running','pending','waiting_user')"):
+        raise BackupError('请先等求职队列完成，再恢复数据')
+
+
+def profiles():
+    with console.LOCK:return console.load()
+
+
+def public_error(e):
+    if isinstance(e,BackupError):return str(e)
+    if isinstance(e,PermissionError):return '目录无权限或文件正在使用，请关闭相关程序后重试'
+    if isinstance(e,OSError):return '读写失败，请检查磁盘空间、目录权限和文件占用'
+    return '操作未完成，请检查备份格式、同步配置或 OSS 权限'
+
+
+def snapshots(action,body):
+    if action=='settings':return options()
+    if action=='engine':
+        if body.get('enable') is True:
+            if not engine.installed():raise BackupError('未发现便携模型，请检查 portable-ai 文件夹')
+            engine.FLAG.unlink(missing_ok=True)
+            engine.prepare()
+        elif body.get('enable') is False:
+            engine.FLAG.touch()
+            engine.stop()
+        return engine.state()
+    if action not in ('list','backup','verify','restore','preferences'):
+        raise BackupError('未知的备份操作')
+    folder=source_folder(body)
+    cloud=body.get('cloud') is True
+    if action=='list':
+        return dict(items=get_remote().listing() if cloud else listing(folder))
+    password=body.get('password') or device().get('password','')
+    if action=='preferences' and body.get('forget') is True:
+        remember(folder,'',False)
+        return options()
+    if not isinstance(password,str) or not 10<=len(password)<=256:
+        raise BackupError('请设置至少 10 个字符的迁移密码。换机时仍需要原密码')
+    if action=='preferences':
+        remember(folder,password,body.get('keep') is True)
+        return options()
+    name=body.get('name') or ''
+    if action in ('verify','restore') and (not isinstance(name,str) or not PATTERN.fullmatch(name)):
+        raise BackupError('请先选择备份')
+    if action=='restore':
+        if body.get('confirm')!=name:raise BackupError('恢复前请确认所选文件')
+        check_idle()
+    global BUSY
+    with LOCK:
+        if BUSY:raise BackupError('已有任务在执行')
+        progress('正在准备')
+        BUSY=True
+    threading.Thread(target=job,args=(action,folder,cloud,name,password,body.get('keep') is True),
+                     daemon=False,name='linkhub-transfer').start()
+    return dict(started=True)
+
+
+def job(action,folder,cloud,name,password,keep):
+    global BUSY
+    handing_off=False
+    try:
+        dirs=roots(paths.ROOT,work.hub.root)
+        if action=='backup':
+            try:sync=profiles()
+            except (ValueError,OSError):raise BackupError('原同步方案无法解密，请先保留并检查凭据文件')
+            file=archive(dirs,folder,password,sync,progress)
+            remember(folder,password,keep)
+            if cloud:
+                progress('本地备份已验证，正在上传加密文件')
+                try:get_remote().upload(file)
+                except Exception:
+                    progress('本地备份成功，OSS 上传失败。请检查 Bucket、区域和读写权限','error',file.name)
+                    return
+            progress('已完成加密备份和还原校验'+('，已上传 OSS' if cloud else ''),'done',file.name)
+            return
+        with tempfile.TemporaryDirectory(prefix='lh-preview-') as temp:
+            if cloud:
+                progress('正在从 OSS 下载')
+                src=Path(temp)/name
+                get_remote().download(name,src)
+            else:
+                src=folder/name
+                if not src.is_file() or src.is_symlink() or src.resolve()!=src:raise BackupError('找不到所选备份')
+            progress('检查密码、文件和数据库一致性')
+            meta,_=unpack(src,password,Path(temp)/'verify',dirs)
+            check_required(meta)
+            if action=='verify':
+                progress('验证通过，共 '+str(len(meta['files']))+' 个文件，六款软件数据齐全','done',name)
+                return
+            check_idle()
+            folder.mkdir(exist_ok=True,parents=True)
+            # Transfer ciphertext to the worker. No secrets on the process command line.
+            import shutil
+            pending=paths.DATA_DIR/'linkhub-restore.pending'
+            if pending.exists():raise BackupError('请先检查上次恢复未完成的暂存文件')
+            with src.open('rb') as f,pending.open('xb') as out:shutil.copyfileobj(f,out)
+            try:
+                p=subprocess.Popen([sys.executable,str(paths.ROOT/'restore_worker.py')],cwd=paths.ROOT,
+                                   stdin=subprocess.PIPE,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
+                                   creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+                p.stdin.write(json.dumps(dict(folder=str(folder),password=password,name=name,
+                                  port=int(config.get('server.port',8766)),pid=os.getpid())).encode())
+                p.stdin.close()
+                time.sleep(0.7)
+                if p.poll() is not None:raise BackupError('无法启动恢复程序')
+            except Exception:
+                pending.unlink(missing_ok=True)
+                raise
+            handing_off=True
+            progress('校验完成，正在创建恢复前备份并重启本机服务','restarting',name)
+            try:engine.stop()
+            finally:os._exit(0)
+    except Exception as e:
+        progress(public_error(e),'error')
+    finally:
+        if not handing_off:
+            with LOCK:BUSY=False
+
+
+def apply_restore(pending,folder,password):
+    dirs=roots(paths.ROOT,work.hub.root)
+    folder=safe_folder(folder,dirs)
+    with tempfile.TemporaryDirectory(prefix='lh-recover-') as tmp:
+        restored=Path(tmp)/'ready'
+        meta,sync=unpack(pending,password,restored,dirs)
+        check_required(meta)
+        running=console.processes()
+        if any(n.lower()+'.exe' in running for n in APPS):raise BackupError('检测到客户端重新启动，已取消恢复')
+        before=archive(dirs,folder,password,profiles(),progress,strict=False)
+        files=list(meta['files'])
+        if sync:
+            local=profiles()
+            for name,profile in sync.items():
+                if name not in console.CLOUD:continue
+                local[name]=console.validate(name,profile,{})
+            value=console.protect(json.dumps(local).encode())
+            (restored/'JobFinder/data/linkhub-profiles.dpapi').write_bytes(value)
+            files.append('JobFinder/data/linkhub-profiles.dpapi')
+        # Retain the local JobFinder port and refresh absolute protocol paths at startup.
+        for location in ('JobFinder/data/config.json','ReviewMe/data/settings.json'):
+            file=restored/location
+            if file.is_file():
+                value=json.loads(file.read_text('utf-8-sig'))
+                if location.startswith('JobFinder'):
+                    value.setdefault('server',{})['port']=int(config.get('server.port',8766))
+                else:value.pop('scheme_exe',None)
+                file.write_text(json.dumps(value,ensure_ascii=False,indent=2),'utf8')
+        progress('恢复前已另存 '+before.name+'，正在切换数据')
+        replace_data(dirs,restored,files)
+        return before.name

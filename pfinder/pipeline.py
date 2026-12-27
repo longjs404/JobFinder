@@ -605,7 +605,8 @@ def upsert_job(ex: dict, page: dict, meta: dict, task: dict | None = None) -> in
     if meta.get("watch_pi"):
         db.ex("UPDATE watch_events SET job_id=? WHERE pi_id=? AND url=?", (jid, meta["watch_pi"], task["url"] if task else url))
     rescore_job(jid)
-    if config.get("llm.enabled") and config.get("llm.use_for_summary"):
+    from . import llm
+    if llm.enabled() and config.get("llm.use_for_summary"):
         _pool.submit(_llm_summary, jid)
     return jid
 
