@@ -200,7 +200,7 @@ def archive(dirs,target,password,profiles=None,notify=lambda _:None,strict=True)
                 if profiles:
                     z.writestr('sync.json',json.dumps(profiles,ensure_ascii=False).encode())
                 z.writestr('manifest.json',json.dumps({'format':1,'created':datetime.now().isoformat(timespec='seconds'),
-                           'apps':list(dirs),'files':listing},ensure_ascii=False).encode())
+                           'apps':list(dirs),'shared_folder':str(dirs.get('LinkHub','')),'files':listing},ensure_ascii=False).encode())
             notify('加密并验证可恢复性')
             seal(raw,part,password)
             raw.unlink()

@@ -83,6 +83,40 @@ class Snapshots(unittest.TestCase):
         with self.assertRaises(PermissionError):s.replace_data(self.dirs,self.root/'restore',meta['files'],fail)
         self.assertEqual({k:s.sha(p) for k,p in s.scan(self.dirs)},baseline)
 
+    def test_rebase_shared_folder_on_verified_staging_only(self):
+        from pfinder.transfer import relocate_shared_folder
+        original=str(self.dirs['LinkHub'])+os.sep
+        alternative=str(self.root/'shared-by-user')
+        records={
+            'LitDesk':('data',{'linkage':{'dir':original,'enabled':True}}),
+            'ReviewMe':('data',{'linkhub':{'dir':alternative}}),
+            'ResearchNote':('data',{'linkage_dir':original}),
+            'InterviewMate':('userdata',{'linkhub':{'dir':original},'lan':{'port':18796}}),
+        }
+        for app,(folder,obj) in records.items():
+            p=self.dirs[app]/folder/'settings.json'
+            p.write_text(json.dumps(obj),'utf8')
+        db=sqlite3.connect(self.dirs['HydroSpeak']/s.REQUIRED['HydroSpeak'])
+        db.execute('CREATE TABLE meta(k TEXT PRIMARY KEY,v TEXT NOT NULL)')
+        db.execute('INSERT INTO meta VALUES(?,?)',('local_settings',json.dumps(dict(linkage_dir=original,volume=51))))
+        db.commit()
+        db.close()
+        dest=self.root/'ready'
+        meta,_=s.unpack(self.pack(),self.password,dest,self.dirs)
+        relocated={n:self.root/'新 电脑'/n for n in self.dirs}
+        self.assertEqual(Path(meta['shared_folder']),self.dirs['LinkHub'])
+        relocate_shared_folder(dest,meta,relocated)
+        def obj(app):
+            return json.loads((dest/app/records[app][0]/'settings.json').read_text('utf8'))
+        self.assertEqual(obj('LitDesk')['linkage'],dict(dir='',enabled=True))
+        self.assertEqual(obj('ReviewMe')['linkhub']['dir'],alternative)
+        self.assertEqual(obj('ResearchNote')['linkage_dir'],'')
+        self.assertEqual(obj('InterviewMate'),dict(linkhub=dict(dir=''),lan=dict(port=18796)))
+        db=sqlite3.connect(dest/'HydroSpeak'/s.REQUIRED['HydroSpeak'])
+        self.assertEqual(json.loads(db.execute('SELECT v FROM meta').fetchone()[0]),dict(linkage_dir='',volume=51))
+        db.close()
+        self.assertEqual(json.loads((self.dirs['LitDesk']/'data/settings.json').read_text('utf8')),records['LitDesk'][1])
+
     def test_paths_and_missing_data(self):
         for p in ['data/../try','data/c:/foo','data\\x','data/aa.exe','data/tmp/log','data/CON','data/a.','data/ab:cd','data/./p','other.txt']:
             self.assertFalse(s.allowed('JobFinder',p),p)

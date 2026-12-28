@@ -200,6 +200,59 @@ def job(action,folder,cloud,name,password,keep):
             with LOCK:BUSY=False
 
 
+def relocate_shared_folder(restored, manifest, dirs):
+    """Update only verified, staged settings pointing to this backup's shared folder."""
+    import sqlite3
+    from contextlib import closing
+    source=manifest.get('shared_folder')
+    if not isinstance(source,str) or not source.strip() or not Path(source).is_absolute():
+        return
+    original=Path(source)
+    target=dirs['LinkHub']
+    if original == target:
+        return
+    # With sibling apps an empty preference follows any future moves as well.
+    replacement='' if target == dirs['JobFinder'].parent/'LinkHub' else str(target)
+
+    def update(obj, section, key):
+        if not isinstance(obj,dict):
+            return False
+        part=obj.get(section) if section else obj
+        if not isinstance(part,dict):
+            return False
+        text=part.get(key)
+        if not isinstance(text,str) or Path(text.strip())!=original:
+            return False
+        part[key]=replacement
+        return True
+
+    settings=[
+        ('LitDesk/data/settings.json','linkage','dir'),
+        ('ResearchNote/data/settings.json',None,'linkage_dir'),
+        ('ReviewMe/data/settings.json','linkhub','dir'),
+        ('InterviewMate/userdata/settings.json','linkhub','dir'),
+    ]
+    for name,section,key in settings:
+        if name not in manifest['files']:
+            continue
+        p=restored/name
+        obj=json.loads(p.read_text('utf-8-sig'))
+        if update(obj,section,key):
+            p.write_text(json.dumps(obj,ensure_ascii=False,indent=2),'utf8')
+    name='HydroSpeak/userdata/hydrospeak.db'
+    if name not in manifest['files']:
+        return
+    with closing(sqlite3.connect((restored/name).as_uri()+'?mode=rw',uri=True)) as db:
+        db.execute('PRAGMA trusted_schema=OFF')
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='meta'").fetchone():
+            return
+        row=db.execute("SELECT v FROM meta WHERE k='local_settings'").fetchone()
+        if row and update((obj:=json.loads(row[0])),None,'linkage_dir'):
+            with db:
+                db.execute("UPDATE meta SET v=? WHERE k='local_settings'",(json.dumps(obj,ensure_ascii=False),))
+            db.execute('PRAGMA wal_checkpoint(TRUNCATE)')
+
+
 def apply_restore(pending,folder,password):
     dirs=roots(paths.ROOT,work.hub.root)
     folder=safe_folder(folder,dirs)
@@ -219,6 +272,7 @@ def apply_restore(pending,folder,password):
             value=console.protect(json.dumps(local).encode())
             (restored/'JobFinder/data/linkhub-profiles.dpapi').write_bytes(value)
             files.append('JobFinder/data/linkhub-profiles.dpapi')
+        relocate_shared_folder(restored,meta,dirs)
         # Retain the local JobFinder port and refresh absolute protocol paths at startup.
         for location in ('JobFinder/data/config.json','ReviewMe/data/settings.json'):
             file=restored/location
