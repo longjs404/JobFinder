@@ -44,7 +44,9 @@ jobs:
           @('.', 'DLLs', 'Lib', 'Lib/site-packages', '../..', 'import site') | Set-Content "$rt/python313._pth" -Encoding ascii
           python -m pip install --target "$rt/Lib/site-packages" --no-compile --only-binary=:all: -r requirements.txt
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          Copy-Item -Path JobFinder.exe,*.py,*.bat,README.md,requirements.txt,chrome_extension,resources,docs,linkhub,pfinder,web -Destination $dest -Recurse
+          Copy-Item -Path JobFinder.exe,*.py,*.bat,README.md,requirements.txt -Destination $dest
+          Copy-Item -LiteralPath chrome_extension,resources,docs,linkhub,pfinder,web -Destination $dest -Recurse
+          if (!(Test-Path -LiteralPath "$dest/pfinder/server.py")) { throw 'Missing server files' }
           Copy-Item -LiteralPath portable/LinkHub.cmd -Destination bundle/LinkHub
           Copy-Item -LiteralPath docs/科研工作台.md -Destination bundle/LinkHub
       - name: Validate the portable runtime
@@ -55,7 +57,9 @@ jobs:
           }
           node --check web/lab.js
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          & "./bundle/JobFinder/.venv/Scripts/python.exe" -B -c "import sys, unittest; sys.path.insert(0,'tests'); sys.exit(not unittest.TextTestRunner().run(unittest.defaultTestLoader.discover('tests')).wasSuccessful())"
+          & "./bundle/JobFinder/.venv/Scripts/python.exe" -B -c "import sys, unittest; sys.path[:0]=['bundle/JobFinder','tests']; sys.exit(not unittest.TextTestRunner().run(unittest.defaultTestLoader.discover('tests')).wasSuccessful())"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          & "./bundle/JobFinder/.venv/Scripts/python.exe" -B ./bundle/JobFinder/run.py --help
           if ($LASTEXITCODE -ne 0) { exit 1 }
           python -c "import shutil; shutil.make_archive('JobFinder-portable','zip','bundle')"
       - uses: actions/upload-artifact@v4
