@@ -57,7 +57,8 @@ class _Models extends State<ModelCard> {
     File? file;
     if (pick) {
       final r = await FilePicker.pickFiles();
-      final path = r?.files.single.path;
+      if (r.isEmpty) return '未选择文件';
+      final path = r.single.path;
       if (path == null) return '未选择文件';
       file = File(path);
     }
