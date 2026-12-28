@@ -1,0 +1,80 @@
+name: JobFinder desktop
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/portable.yml'
+      - 'dart/**'
+      - 'pfinder/**'
+      - 'web/**'
+      - 'requirements.txt'
+      - 'portable/**'
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      PYTHONUTF8: '1'
+      DART_SUPPRESS_ANALYTICS: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: 3.14.5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Build Dart search and interface
+        run: ./dart/build.ps1
+      - name: Assemble offline runtime
+        shell: pwsh
+        run: |
+          $base = python -c "import sys; print(sys.base_prefix)"
+          $dest = 'bundle/JobFinder'
+          $rt = "$dest/.venv/Scripts"
+          New-Item -ItemType Directory -Force -Path "$rt/Lib/site-packages", "bundle/LinkHub" | Out-Null
+          Copy-Item -Path "$base/python*.exe", "$base/python3*.dll", "$base/vcruntime*.dll", "$base/LICENSE.txt" -Destination $rt
+          Copy-Item -Recurse -LiteralPath "$base/DLLs" -Destination $rt
+          Get-ChildItem -LiteralPath "$base/Lib" -Exclude site-packages,test,tkinter,idlelib,ensurepip,__pycache__ | Where-Object { $_.Name -notin @("site-packages","test","tkinter","idlelib","ensurepip","__pycache__") } | Copy-Item -Destination "$rt/Lib" -Recurse
+          @('.', 'DLLs', 'Lib', 'Lib/site-packages', '../..', 'import site') | Set-Content "$rt/python313._pth" -Encoding ascii
+          python -m pip install --target "$rt/Lib/site-packages" --no-compile --only-binary=:all: -r requirements.txt
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Copy-Item -Path JobFinder.exe,*.py,*.bat,README.md,requirements.txt,chrome_extension,resources,docs,linkhub,pfinder,web -Destination $dest -Recurse
+          Copy-Item -LiteralPath portable/LinkHub.cmd -Destination bundle/LinkHub
+          Copy-Item -LiteralPath docs/科研工作台.md -Destination bundle/LinkHub
+      - name: Validate the portable runtime
+        run: |
+          foreach ($f in @("console_ui","plan_ui","vault_ui")) {
+            node "tests/$f.js"
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          }
+          node --check web/lab.js
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          & "./bundle/JobFinder/.venv/Scripts/python.exe" -B -c "import sys, unittest; sys.path.insert(0,'tests'); sys.exit(not unittest.TextTestRunner().run(unittest.defaultTestLoader.discover('tests')).wasSuccessful())"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          python -c "import shutil; shutil.make_archive('JobFinder-portable','zip','bundle')"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JobFinder
+          path: JobFinder-portable.zip
+  release:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: JobFinder
+      - name: Publish a separate build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "desktop-$GITHUB_RUN_NUMBER" JobFinder-portable.zip --target "$GITHUB_SHA" --title "JobFinder · Windows $GITHUB_RUN_NUMBER" --notes "Windows x64 便携运行时、Dart 检索与 LinkHub。解压后运行 JobFinder.exe。保留原有 data 和 portable-ai。独立包不含模型权重、推理引擎或其他五款应用。"
