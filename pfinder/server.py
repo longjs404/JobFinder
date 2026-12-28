@@ -63,6 +63,29 @@ app.mount("/static", StaticFiles(directory=str(paths.WEB_DIR)), name="static")
 
 @app.get("/", response_class=HTMLResponse)
 def index():
+    if (paths.ROOT/'JobFinder.exe').is_file() and (paths.WEB_DIR/'jobs.dart.js').is_file():
+        return FileResponse(paths.WEB_DIR/'career.html', headers={'Cache-Control':'no-store'})
+    return classic()
+
+
+@app.post('/api/discovery')
+def discovery(body: dict = Body(...)):
+    import subprocess,json
+    if any(not isinstance(body.get(k,''),str) or len(body.get(k,''))>160 for k in ('q','place','lane','scope','sort')):
+        raise HTTPException(400,'检索条件过长')
+    if body.get('lane') not in ('postdoc','faculty','other') or not isinstance(body.get('page',0),int):
+        raise HTTPException(400,'请选择检索方向')
+    try:
+        proc=subprocess.run([str(paths.ROOT/'JobFinder.exe'),'--search',str(paths.DB_PATH)],
+             input=json.dumps(body).encode(),capture_output=True,timeout=25,check=True,
+             creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+        return JSONResponse(json.loads(proc.stdout), headers={'Cache-Control':'no-store'})
+    except (OSError,subprocess.SubprocessError,ValueError):
+        raise HTTPException(503,'Dart 检索未完成，可使用原有采集页并检查便携包') from None
+
+
+@app.get('/classic', response_class=HTMLResponse)
+def classic():
     return FileResponse(str(paths.WEB_DIR / "index.html"), headers={"Cache-Control": "no-store"})
 
 

@@ -56,7 +56,7 @@ def roots(jf, shared):
 
 
 def scopes(name):
-    if name=='LinkHub':return ['']
+    if name=='LinkHub':return ['activity','apps','inbox','reviewme','researchnote','hydrospeak','interviewmate','litdesk','jobfinder','research']
     if name in ('HydroSpeak','InterviewMate'):return ['userdata']
     return ['data'] + (['备份','复盘数据'] if name=='ReviewMe' else ['备份'] if name=='ResearchNote' else [])
 
@@ -69,7 +69,7 @@ def allowed(name, rel):
     if name!='LinkHub' and (len(parts)<2 or parts[0] not in scopes(name)):
         return False
     if name=='LinkHub' and parts[0] not in ('activity','apps','inbox','reviewme','researchnote',
-                                            'hydrospeak','interviewmate','litdesk','jobfinder'):
+                                            'hydrospeak','interviewmate','litdesk','jobfinder','research'):
         return False
     if any(p.casefold() in SKIP for p in parts):
         return False
@@ -314,7 +314,11 @@ def safe_folder(value,dirs):
     if not raw or not loc.is_absolute() or loc.parent==loc or raw.startswith(('\\\\','//')) or '..' in loc.parts:
         raise BackupError('请填写本地磁盘的绝对文件夹路径')
     real=loc.resolve()
-    if loc!=real or any(real==d or d in real.parents for d in dirs.values()) or (real.exists() and not real.is_dir()):
+    def nested(name,d):
+        if real==d:return True
+        if d not in real.parents:return False
+        return name!='LinkHub' or real.relative_to(d).parts[0]!='备份'
+    if loc!=real or any(nested(n,d) for n,d in dirs.items()) or (real.exists() and not real.is_dir()):
         raise BackupError('请使用独立的本地备份文件夹，不可放进程序或共享数据目录')
     return real
 

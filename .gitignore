@@ -10,3 +10,12 @@ __pycache__/
 /tests/fixtures/
 /dist/
 /build/
+/dart/.dart_tool/
+/JobFinder.exe
+/jobfinder.exe
+/web/jobs.dart.js*
+*.dpapi
+*.p12
+*.jks
+*.apk
+*.gguf

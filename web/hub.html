@@ -1,21 +1,48 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>LinkHub · 工作台</title><link rel="stylesheet" href="/static/hub.css">
+<title>LinkHub · 工作台</title><link rel="stylesheet" href="/static/lab.css"><link rel="stylesheet" href="/static/hub.css">
 <link rel="icon" href="/static/hub.svg"></head>
 <body>
 <header><div class="wrap bar"><h1><img src="/static/hub.svg" width="35" height="35" alt=""> LinkHub</h1>
-<nav><button aria-current="page" data-tab="home">工作台</button><button data-tab="sync">同步配置</button><button data-tab="vault">备份与恢复</button><button data-tab="network">目录与端口</button></nav>
+<nav><button aria-current="page" data-tab="home">工作台</button><button data-tab="lab">科研档案</button><button data-tab="sync">扫码与同步</button><button data-tab="vault">备份与恢复</button><button data-tab="network">本地模型与端口</button></nav>
 <a href="/">打开 JobFinder ↗</a></div></header>
 <main class="wrap">
 <div id="msg" role="status" hidden></div>
 <section id="home">
 <div class="heading"><div><h2>我的规划</h2><p id="stamp">正在读取共享目录…</p></div><a class="btn" href="reviewme://plan?period=week">在 ReviewMe 管理 ↗</a></div>
 <div id="goals" class="grid"></div>
+<article id="focus" class="labPanel"><div class="row"><h3 id="phaseTitle">科研进度</h3><div class="buttons"><button data-tab="lab">管理阶段与想法</button><button id="capture" class="main">记下想法</button></div></div><p id="stageGoal"></p><div id="nextSteps"></div></article>
 <div class="heading"><div><h2>我的应用 <small id="count"></small></h2><p>查看后台运行状态、收件箱与可用的联动功能。</p></div>
 <div class="buttons"><button data-tab="vault">备份与恢复</button><button id="refresh">刷新</button><button class="main" id="all">全部后台运行</button></div></div>
 <div id="apps" class="grid"></div>
 </section>
+<section id="lab" hidden>
+<div class="heading"><div><h2>科研档案</h2><p>保留原问题、每一步验证和依据。阶段切换不会关闭未完成的研究。</p></div><button id="exportLab">更新 Markdown 档案</button></div>
+<article><div id="stages" class="buttons"></div>
+<label>阶段目标<textarea id="phaseGoal" rows="2" maxlength="1500"></textarea></label>
+<div class="row"><p id="phaseHint"></p><button id="savePhase">保存并切换阶段</button></div></article>
+<div class="heading"><h2>想法与进展</h2><div class="buttons"><button id="reloadLab">刷新</button><button id="newIdea" class="main">新想法</button></div></div>
+<div class="labColumns">
+<article><label>按想法、文献或下一步查找<input id="findIdea" type="search" placeholder="可输入 DOI、题名或作者"></label><div id="ideas"></div>
+<h3>ResearchNote 待整理</h3><div id="fresh"></div></article>
+<article><form id="ideaForm">
+<div class="row"><h3 id="editTitle">记录想法</h3><a id="noteJump" hidden>原始笔记 ↗</a></div>
+<label>研究问题<input id="ideaName" required maxlength="240" placeholder="想验证什么问题？"></label>
+<label>原始想法和依据<textarea id="ideaBody" rows="4" maxlength="12000"></textarea></label>
+<div class="fieldgrid"><label>当前状态<select id="ideaState"></select></label><label>关联 ReviewMe 目标<select id="ideaGoal"></select></label></div>
+<h3>LitDesk 文献依据</h3><div id="citations"></div>
+<div class="row"><input id="paperTerm" type="search" placeholder="题名、DOI、作者或年份" aria-label="检索 LitDesk"><button type="button" id="findPaper">搜索文献</button></div>
+<div id="papers"></div>
+<label>本次进展<textarea id="progressText" rows="2" maxlength="6000" placeholder="做了什么？结果支持还是反驳原假设？"></textarea></label>
+<label>下一步<input id="nextText" maxlength="1000" placeholder="写下一项可实际执行的验证"></label>
+<label>下次回看<input id="dueOn" type="date"></label>
+<div class="buttons"><button class="main" type="submit">保存进展</button><button type="button" id="makeTask">将已保存的下一步送到 ReviewMe</button></div>
+</form><div id="history"></div></article></div></section>
 <section id="sync" hidden>
+<div class="heading"><div><h2>手机扫码配对</h2><p>选择同一网络内的电脑地址。请用对应应用的扫码入口核对端口和设备。</p></div><button id="refreshPair">刷新地址</button></div>
+<article><label>电脑局域网地址<select id="lanAddress"></select></label><div id="pairs" class="grid"></div>
+<p>ResearchNote 和 HydroSpeak 使用已有的同步服务，InterviewMate 使用手机配对端口。ReviewMe 通过 OSS 同步，无需本地端口。模型端口 18798 仅限本机。</p>
+<div id="qrShow" hidden><div><h3 id="qrTitle"></h3><p id="qrHint"></p><button id="hideCode">隐藏二维码</button></div><img id="qrImage" alt="配对二维码"></div></article>
 <div class="heading"><div><h2>同步配置</h2><p>本机独立保存配置，确认后再通过连接码应用到各软件。</p></div></div>
 <div class="split"><aside id="cloud"></aside><article class="editor">
 <div id="caption"></div>
@@ -70,7 +97,10 @@
 </section>
 <section id="network" hidden>
 <div class="heading"><h2>目录与端口</h2></div><article><h3>唯一联动目录</h3><p class="path" id="root"></p><p>目标、活动与收件箱共用这个目录。凭据不会存入此目录。</p></article>
+<article class="labPanel"><div class="row"><h3>模型库 · Qwen2.5</h3><button id="checkModel">检查更新</button></div><div class="grid" id="modelBank"></div>
+<div class="row"><p id="modelInfo"></p><button id="pauseModel" hidden>暂停下载</button></div>
+<p>选择轻量、均衡或高容量版本。首次下载需要联网。切换会重启推理服务，请先结束当前生成。</p></article>
 <article id="aiBox"><div class="row"><h3>本机大模型</h3><b id="modelBadge"></b></div><p id="aiInfo"></p><div class="buttons"><button id="startAi" class="main">启动模型</button><button id="stopAi">暂停模型</button></div></article><article><h3>桌面服务</h3><div id="ports"></div>
 <p>ReviewMe、LitDesk 和 LinkHub 使用本机文件联动。以下两项是可选的跨设备同步服务，启动后可能允许局域网访问。手机配对以 InterviewMate 显示的二维码为准。</p><div id="services" class="buttons"></div></article>
 </section>
-</main><script src="/static/hub.js"></script><script src="/static/vault.js"></script></body></html>
+</main><script src="/static/hub.js"></script><script src="/static/vault.js"></script><script src="/static/lab.js"></script></body></html>

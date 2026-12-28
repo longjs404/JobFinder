@@ -1,4 +1,4 @@
-"""JobFinder v3 —— 博后、兼职与其他工作搜索和跟踪。
+"""JobFinder v4 —— 博后、兼职与其他工作搜索和跟踪。
 
 架构要点：
 - 浏览器端：Chrome 扩展（chrome_extension/）运行在你自己的 Chrome 里，
@@ -7,4 +7,4 @@
   分类、PI 识别与画像（OpenAlex / ORCID 公开 API）。
 """
 
-VERSION = "3.2.0"
+VERSION = "4.0.0"

@@ -18,6 +18,8 @@ def default_dir() -> Path:
                 return folder
     except (ValueError, OSError):
         pass
+    if os.name=='nt':
+        return Path(__file__).resolve().parents[2]/'LinkHub'
     return Path(home) / "Documents" / "LinkHub"
 
 

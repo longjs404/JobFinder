@@ -259,7 +259,7 @@ def icon(app:str):
 @router.get('/linkhub')
 def page():
     return FileResponse(paths.WEB_DIR/'hub.html',headers={'Cache-Control':'no-store',
-        'Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"})
+        'Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"})
 
 
 @router.post('/api/linkhub/{action}')
@@ -274,6 +274,16 @@ async def manage(action:str,request:Request):
         body=json.loads(payload or b'{}')
         if not isinstance(body,dict):raise ValueError('无效参数')
         app=body.pop('app','')
+        if action.startswith(('research-', 'pair-', 'model-')):
+            from starlette.concurrency import run_in_threadpool
+            from . import research, pairing, models
+            from .transfer import active
+            group,op=action.split('-',1)
+            if active() and group=='research' and op not in ('status','papers'):
+                raise ValueError('备份或恢复期间暂不能修改科研档案')
+            fn={'research':research.action,'pair':pairing.action,'model':models.action}[group]
+            result=await run_in_threadpool(fn,op,app,body)
+            return JSONResponse(result,headers={'Cache-Control':'no-store','Pragma':'no-cache'})
         if action.startswith('transfer-'):
             from . import transfer
             from starlette.concurrency import run_in_threadpool

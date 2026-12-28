@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JobFinder · 机会与申请</title><link rel="icon" href="/static/favicon.png">
+<link rel="stylesheet" href="/static/hub.css"><link rel="stylesheet" href="/static/career.css">
+<script src="/static/jobs.dart.js" defer></script></head>
+<body>
+<header><div class="wrap bar"><h1><img src="/static/favicon.png" width="34" height="34" alt=""> JobFinder</h1>
+<nav><button id="postdoc" aria-current="page">找博后</button><button id="other">其他工作与副业</button><button id="faculty">高校教职</button></nav>
+<a href="/linkhub">LinkHub 工作台 ↗</a></div></header>
+<main class="wrap">
+<div class="heading"><h2>我的规划</h2><a href="/linkhub#research=focus">科研进度与文献 ↗</a></div>
+<div id="horizons" class="grid"></div>
+<div class="heading"><div><h2 id="lane">博士后机会</h2><p id="help"></p></div>
+<div class="buttons"><a class="btn" href="/classic#/overview">采集和队列</a><a class="btn" href="/classic#/pis">导师</a><a class="btn" href="/classic#/settings">设置</a></div></div>
+<article>
+<form id="filters"><div class="searchline">
+<label>关键词<input id="q" maxlength="120" placeholder='例如 水文 AI -化学，双引号保留短语'></label>
+<label>地区或机构<input id="place" maxlength="65" placeholder="如 Canada"></label>
+<label>范围<select id="scope"><option value="open">在招及待核验</option><option value="soon">30 天内截止</option><option value="track">全部在跟进</option><option value="star">我的收藏</option><option value="remote">远程机会</option><option value="all">含过期和忽略</option></select></label>
+<label>排序<select id="sort"><option value="match">综合匹配</option><option value="date">截止日优先</option><option value="new">最新收录</option></select></label>
+<button type="submit" class="main">检索岗位库</button>
+</div>
+<div class="row options"><label class="check"><input type="checkbox" id="strict">同时匹配全部关键词</label>
+<div class="buttons"><button id="save" type="button">记住本组筛选</button><button type="button" id="clear">清空</button></div></div></form>
+<details><summary>扩展检索 · 预览联网检索式</summary><p>用浏览器扩展采集公开岗位，先核对检索式再加入队列。</p>
+<label>检索式<input id="query" maxlength="450"></label>
+<div class="buttons"><button id="send">加入采集队列</button><a href="/classic#/work">手工添加其他工作 ↗</a></div></details>
+</article>
+<div id="feedback" role="status" aria-live="polite"></div>
+<div class="heading"><h2 id="total">读取中…</h2><div class="buttons"><button id="prev">上一页</button><span id="num"></span><button id="next">下一页</button></div></div>
+<div id="results"></div></main></body></html>

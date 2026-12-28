@@ -59,7 +59,8 @@ def start():
         cache = BASE / 'cache'
         cache.mkdir(exist_ok=True)
         env.update(LLAMA_CACHE=str(cache), HF_HUB_OFFLINE='1')
-        _proc = subprocess.Popen(cmdline(SERVER, MODEL), env=env, cwd=BASE,
+        from . import models
+        _proc = subprocess.Popen(cmdline(SERVER, models.path()), env=env, cwd=BASE,
                                 creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return True
@@ -83,5 +84,6 @@ def prepare():
 
 
 def state():
+    from . import models
     return dict(installed=installed(), enabled=enabled(), online=online() if enabled() else False,
-                port=PORT, model='Qwen2.5 1.5B · Q4_K_M')
+                port=PORT, model='Qwen2.5 '+models.current()[0]+'B · Q4_K_M')

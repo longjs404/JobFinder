@@ -1,0 +1,8 @@
+name: suite_jobfinder
+description: Portable research job finder and application tracker
+publish_to: none
+environment:
+  sdk: ^3.10.0
+dependencies:
+  sqlite3: ^2.9.4
+  web: ^1.1.1
