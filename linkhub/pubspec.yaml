@@ -8,6 +8,11 @@ dependencies:
   flutter:
     sdk: flutter
   path: ^1.9.1
+  http: ^1.6.0
+  crypto: ^3.0.6
+  path_provider: ^2.1.6
+  file_picker: ^13.4.1
+  llamadart: ^0.27.1
   url_launcher: ^6.3.3
   material_ui: ^1.1.0
 dev_dependencies:

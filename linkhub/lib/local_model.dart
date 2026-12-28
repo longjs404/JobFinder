@@ -1,8 +1,9 @@
-/// One loopback-only OpenAI-compatible model for the portable suite.
+/// On-device inference on Android and a loopback-only desktop service on Windows.
 /// No tokens or endpoints are read from the shared, possibly synced, inbox.
 library;
 
 import 'dart:io';
+export 'on_device.dart' show localClient, localProbe, ensureDesktop;
 
 const localBase = 'http://127.0.0.1:18798/v1';
 const localModel = 'linkhub-local';

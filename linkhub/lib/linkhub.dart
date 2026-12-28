@@ -24,7 +24,17 @@ String directory([String local = '']) {
   final config = _setting;
   final target = config?['directory'];
   if (config?['version'] == 1 && target is String && p.isAbsolute(target)) return target;
-  return local.trim().isEmpty ? p.join(home, 'Documents', 'LinkHub') : local.trim();
+  final previous = p.join(home, 'Documents', 'LinkHub');
+  if (local.trim().isNotEmpty && !p.equals(local.trim(), previous)) return local.trim();
+  if (Platform.isWindows) {
+    final parent = File(Platform.resolvedExecutable).parent.parent;
+    if (Directory(p.join(parent.path, 'JobFinder')).existsSync() ||
+        File(p.join(parent.path, 'LinkHub', 'LinkHub.cmd')).existsSync()) {
+      return p.join(parent.path, 'LinkHub');
+    }
+    return p.join(home, 'Desktop', 'LinkHub');
+  }
+  return local.trim().isEmpty ? previous : local.trim();
 }
 
 Map<String, dynamic>? readJson(String path) {
