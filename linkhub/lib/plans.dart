@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'linkhub.dart';
+import 'local_model.dart' show openDesk;
 
 /// A single read-only goal strip. ReviewMe passes its own planner, including on mobile.
 class PlanFrame extends StatefulWidget {
@@ -26,12 +27,13 @@ class _PlanFrameState extends State<PlanFrame> {
   Timer? timer;
   List<Map<String, dynamic>> rows = [];
   late bool folded = widget.compact;
+  String stage = '';
 
   @override
   void initState() {
     super.initState();
     refresh();
-    if (widget.goals == null && Platform.isWindows) {
+    if (Platform.isWindows) {
       timer = Timer.periodic(const Duration(minutes: 1), (_) {
         if (mounted) setState(refresh);
       });
@@ -40,6 +42,11 @@ class _PlanFrameState extends State<PlanFrame> {
 
   void refresh() {
     rows = Platform.isWindows && widget.goals == null ? readGoals(widget.root) : [];
+    if (Platform.isWindows) {
+      final root = widget.root.isEmpty ? directory() : widget.root;
+      final data = readJson('$root/research/focus.json');
+      stage = data?['phase'] is String ? data!['phase'] as String : '';
+    }
   }
 
   @override
@@ -121,6 +128,9 @@ class _PlanFrameState extends State<PlanFrame> {
           if (folded) const Expanded(child: Padding(padding: EdgeInsets.only(left: 16),
             child: Text('我的规划  ·  短期   中期   长期')))
           else for (var i = 0; i < 3; i++) tile(i, all, size.width < 720),
+          if (Platform.isWindows && size.width >= 660)
+            TextButton(onPressed: () => openDesk('research','focus'),
+              child: Text(stage.isEmpty ? '科研进度' : '$stage · 科研进度')),
           IconButton(tooltip: folded ? '展开规划' : '收起规划',
             icon: Icon(folded ? Icons.expand_more : Icons.expand_less),
             onPressed: () => setState(() => folded = !folded)),
