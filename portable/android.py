@@ -32,6 +32,10 @@ def protect(raw, decrypt=False):
 
 
 def run(*cmd, password=''):
+    if cmd[0] in ('java','keytool'):
+        tool=shutil.which(cmd[0])
+        if not tool:raise RuntimeError('请安装 JDK 并将 bin 加入 PATH')
+        cmd=(tool,*cmd[1:])
     result = subprocess.run(cmd, capture_output=True, stdin=subprocess.DEVNULL,
                             env={**os.environ,'LH_ANDROID_PASSWORD':password}, timeout=240)
     if result.returncode:

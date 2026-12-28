@@ -45,7 +45,7 @@ jobs:
           python -m pip install --target "$rt/Lib/site-packages" --no-compile --only-binary=:all: -r requirements.txt
           if ($LASTEXITCODE -ne 0) { exit 1 }
           Copy-Item -Path JobFinder.exe,*.py,*.bat,README.md,requirements.txt -Destination $dest
-          Copy-Item -LiteralPath chrome_extension,resources,docs,linkhub,pfinder,web -Destination $dest -Recurse
+          Copy-Item -LiteralPath chrome_extension,resources,docs,linkhub,pfinder,web,portable -Destination $dest -Recurse
           if (!(Test-Path -LiteralPath "$dest/pfinder/server.py")) { throw 'Missing server files' }
           Copy-Item -LiteralPath portable/LinkHub.cmd -Destination bundle/LinkHub
           Copy-Item -LiteralPath docs/科研工作台.md -Destination bundle/LinkHub

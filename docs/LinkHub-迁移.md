@@ -24,10 +24,10 @@
 |---|---|
 | ReviewMe、ResearchNote、LitDesk、JobFinder | 各自目录下的 data |
 | HydroSpeak、InterviewMate | 各自目录下的 userdata |
-| LinkHub | 默认在 JobFinder 同级的 LinkHub 目录，包含 research 档案和 apps 登记，工作台「目录与端口」显示实际路径 |
+| LinkHub | 默认在 JobFinder 同级的 LinkHub 目录，包含 research 档案和 apps 登记，工作台「本地模型与端口」显示实际路径 |
 | 本机推理程序和模型 | JobFinder/portable-ai，缓存独立保存在 cache |
 
-工作台和 JobFinder 共用本机 8766。便携版默认在本机 18798 启动一个兼容 OpenAI 的服务，模型标识为 linkhub-local。可在「目录与端口」中暂停或启用。自定义模型和已有个人配置优先。Windows 端请先启动 LinkHub。Android 在各应用的本机模型面板导入或下载 GGUF，在手机上独立推理。请核实模型生成的摘要和邮件内容。
+工作台和 JobFinder 共用本机 8766。便携版默认在本机 18798 启动一个兼容 OpenAI 的服务，模型标识为 linkhub-local。可在「本地模型与端口」中暂停或启用。自定义模型和已有个人配置优先。Windows 端请先启动 LinkHub。Android 在各应用的本机模型面板导入或下载 GGUF，在手机上独立推理。请核实模型生成的摘要和邮件内容。
 
 InterviewMate 手机端口以设置和配对二维码为准，发现服务使用 UDP 8797。ResearchNoteHub 和 HydroSpeakHub 是可选同步服务，通常分别使用 8764、8790。无需它们即可在本机使用联动和备份。
 
