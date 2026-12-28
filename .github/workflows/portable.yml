@@ -38,26 +38,30 @@ jobs:
           $dest = 'bundle/JobFinder'
           $rt = "$dest/.venv/Scripts"
           New-Item -ItemType Directory -Force -Path "$rt/Lib/site-packages", "bundle/LinkHub" | Out-Null
-          Copy-Item -Path "$base/python*.exe", "$base/python3*.dll", "$base/vcruntime*.dll", "$base/LICENSE.txt" -Destination $rt
+          Copy-Item -Path "$base/python.exe", "$base/pythonw.exe", "$base/python3*.dll", "$base/vcruntime*.dll", "$base/LICENSE.txt" -Destination $rt
           Copy-Item -Recurse -LiteralPath "$base/DLLs" -Destination $rt
           Get-ChildItem -LiteralPath "$base/Lib" -Exclude site-packages,test,tkinter,idlelib,ensurepip,__pycache__ | Where-Object { $_.Name -notin @("site-packages","test","tkinter","idlelib","ensurepip","__pycache__") } | Copy-Item -Destination "$rt/Lib" -Recurse
-          @('.', 'DLLs', 'Lib', 'Lib/site-packages', '../..', 'import site') | Set-Content "$rt/python313._pth" -Encoding ascii
+          @('.', 'DLLs', 'Lib', 'Lib/site-packages', '..\..\.', 'import site') | Set-Content "$rt/python313._pth" -Encoding ascii
           python -m pip install --target "$rt/Lib/site-packages" --no-compile --only-binary=:all: -r requirements.txt
           if ($LASTEXITCODE -ne 0) { exit 1 }
           Copy-Item -Path JobFinder.exe,*.py,*.bat,README.md,requirements.txt -Destination $dest
-          Copy-Item -LiteralPath chrome_extension,resources,docs,linkhub,pfinder,web,portable -Destination $dest -Recurse
+          Copy-Item -LiteralPath chrome_extension,resources,docs,linkhub,pfinder,portable -Destination $dest -Recurse
+          New-Item -ItemType Directory -Path "$dest/web" | Out-Null
+          Get-ChildItem -LiteralPath web | Where-Object { $_.Name -notlike '*.deps' -and $_.Name -notlike '*.map' } | Copy-Item -Destination "$dest/web" -Recurse
           if (!(Test-Path -LiteralPath "$dest/pfinder/server.py")) { throw 'Missing server files' }
           Copy-Item -LiteralPath portable/LinkHub.cmd -Destination bundle/LinkHub
           Copy-Item -LiteralPath docs/科研工作台.md -Destination bundle/LinkHub
       - name: Validate the portable runtime
         run: |
+          & "./bundle/JobFinder/.venv/Scripts/python.exe" -B -c "from pathlib import Path; import pfinder, segno; assert Path(pfinder.__file__).resolve().parent.parent == Path('bundle/JobFinder').resolve()"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
           foreach ($f in @("console_ui","plan_ui","vault_ui")) {
             node "tests/$f.js"
             if ($LASTEXITCODE -ne 0) { exit 1 }
           }
           node --check web/lab.js
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          & "./bundle/JobFinder/.venv/Scripts/python.exe" -B -c "import sys, unittest; sys.path[:0]=['bundle/JobFinder','tests']; sys.exit(not unittest.TextTestRunner().run(unittest.defaultTestLoader.discover('tests')).wasSuccessful())"
+          & "./bundle/JobFinder/.venv/Scripts/python.exe" -B -c "import sys, unittest; sys.path.insert(0,'tests'); sys.exit(not unittest.TextTestRunner().run(unittest.defaultTestLoader.discover('tests')).wasSuccessful())"
           if ($LASTEXITCODE -ne 0) { exit 1 }
           & "./bundle/JobFinder/.venv/Scripts/python.exe" -B ./bundle/JobFinder/run.py --help
           if ($LASTEXITCODE -ne 0) { exit 1 }
