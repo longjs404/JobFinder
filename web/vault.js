@@ -22,7 +22,7 @@ function show(s){
 }
 function describe(){
   const f=items.find(v=>v.name===by('versions').value);
-  by('selectedFile').textContent=f?f.name+' · '+(f.size/1048576).toFixed(1)+' MB':'';
+  by('selectedFile').textContent=f?f.name+(f.incremental?' · 增量备份（含共享数据包）':' · '+(f.size/1048576).toFixed(1)+' MB'):'';
   lock(busy);
 }
 async function list(){
@@ -32,7 +32,7 @@ async function list(){
     const r=await send('list',{folder:by('folder').value.trim(),cloud:by('origin').value==='oss'});
     if(id!==seq)return;
     items=r.items;
-    by('versions').innerHTML=items.map(v=>'<option value="'+esc(v.name)+'">'+esc(v.name.replace(/^LinkHub-/,'').replace(/-(.{8})\.lhb$/,' · $1'))+'</option>').join('')||'<option value="">没有找到备份</option>';
+    by('versions').innerHTML=items.map(v=>'<option value="'+esc(v.name)+'">'+esc(v.name.replace(/^LinkHub-/,'').replace(/-(.{8})\.lhb(\.idx)?$/,' · $1')+(v.incremental?' · 增量':''))+'</option>').join('')||'<option value="">没有找到备份</option>';
     describe();
   }catch(e){if(id===seq)by('versions').innerHTML='<option value="">读取失败，请检查配置</option>';throw e}
 }
@@ -80,7 +80,7 @@ async function start(action,cloudTarget){
  const name=by('versions').value,make=action==='backup';
  const password=by(make?'vaultKey':'restoreKey').value;
  if(make&&password!==by('vaultRepeat').value)throw Error('两次迁移密码不一致');
- const body={folder:by('folder').value.trim(),cloud:make?cloudTarget:by('origin').value==='oss',name,password,keep:by('rememberKey').checked};
+ const body={folder:by('folder').value.trim(),cloud:make?cloudTarget:by('origin').value==='oss',name,password,keep:by('rememberKey').checked,incremental:by('incremental').checked};
  if(action==='restore'){
   if(!confirm('确认从 '+name+' 恢复六款软件？将先保存恢复前备份，替换同名数据并重启本机服务。'))return;
   body.confirm=name;
@@ -91,7 +91,7 @@ async function start(action,cloudTarget){
   await send(action,body);
   by('vaultKey').value=by('vaultRepeat').value=by('restoreKey').value='';
   by('vState').textContent='处理中';by('vProgress').textContent='正在准备…';by('vFile').textContent='';
-  if(make)by('origin').value='local';
+  if(make)by('origin').value=cloudTarget?'oss':'local';
   await follow();
  }catch(e){lock(false);throw e}
 }

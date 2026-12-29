@@ -344,8 +344,29 @@ class Remote:
         for page in self.client.list_objects_v2_paginator().iter_page(req):
             for obj in page.contents or []:
                 name=obj.key.removeprefix(self.prefix)
-                if PATTERN.fullmatch(name):rows.append({'name':name,'size':obj.size})
+                if PATTERN.fullmatch(name.removesuffix('.idx')):
+                    rows.append({'name':name,'size':obj.size,'incremental':name.endswith('.idx')})
         return sorted(rows,key=lambda item:item['name'],reverse=True)
+
+    def pack_sizes(self):
+        req=self.oss.ListObjectsV2Request(bucket=self.bucket,prefix=self.prefix+'packs-v1/')
+        return {obj.key.removeprefix(self.prefix):int(obj.size)
+                for page in self.client.list_objects_v2_paginator().iter_page(req)
+                for obj in page.contents or []}
+
+    def put_new(self,name,data):
+        result=self.client.put_object(self.oss.PutObjectRequest(
+            bucket=self.bucket,key=self.prefix+name,body=data,forbid_overwrite=True,
+            content_type='application/octet-stream'))
+        if result.status_code!=200:raise BackupError('OSS 上传未成功')
+
+    def read_object(self,name,limit):
+        result=self.client.get_object(self.oss.GetObjectRequest(bucket=self.bucket,key=self.prefix+name))
+        with closing(result.body) as stream:
+            if not 0<int(result.content_length)<=limit:raise BackupError('备份对象过大')
+            data=stream.read()
+            if len(data)!=int(result.content_length):raise BackupError('备份对象不完整')
+            return data
 
     def upload(self,src):
         if not PATTERN.fullmatch(src.name):raise BackupError('无法识别的文件名')
