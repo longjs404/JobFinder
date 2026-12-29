@@ -33,7 +33,7 @@ Future<void> main() async {
   sync.changed();
   now = now.add(const Duration(minutes: 29));
   sync.changed();
-  check(sync.due == now.add(const Duration(minutes: 30)));
+  check(sync.due!.isAtSameMomentAs(now.add(const Duration(minutes: 30))));
   now = now.add(const Duration(minutes: 12));
   minutes = 10;
   sync.resume();
