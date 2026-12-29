@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Shared per-device policy editor. No writes while the user types.
 class SyncDelayTile extends StatelessWidget {
