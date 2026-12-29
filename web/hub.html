@@ -67,6 +67,8 @@
 <label>迁移密码<input id="vaultKey" type="password" maxlength="256" placeholder="至少 10 个字符" autocomplete="new-password"></label>
 <label>新密码确认<input id="vaultRepeat" type="password" maxlength="256" autocomplete="new-password" placeholder="新建备份时再次输入"></label>
 <label class="check"><input id="rememberKey" type="checkbox">在此 Windows 账户下加密记住密码</label>
+<label class="check"><input id="incremental" type="checkbox" checked>OSS 仅上传变化的数据块</label>
+<p>本机始终保留独立的 .lhb 完整包。增量云备份由加密索引和共享数据包组成，换机时用新版 LinkHub 恢复。请保留 packs-v1 目录，避免单独清理或自动过期。取消勾选可上传独立完整包。</p>
 <div class="buttons"><button id="backupLocal" class="main">一键本地备份</button><button id="backupCloud">备份并上传 OSS</button></div>
 <p>本地和 OSS 都使用同一迁移密码。请另行保管，丢失后无法找回。备份前请结束录音和编辑。</p>
 <button id="forgetKey" class="textBtn">清除本机记忆的迁移密码</button>

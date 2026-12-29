@@ -8,7 +8,7 @@ import tempfile
 import threading
 import time
 from datetime import datetime
-from . import paths, work, console, db, config, engine
+from . import paths, work, console, db, config, engine, delta
 from .snapshots import (BackupError, Remote, PATTERN, roots, safe_folder, archive,
                         unpack, check_required, replace_data)
 from suite_background import APPS
@@ -123,7 +123,7 @@ def snapshots(action,body):
         remember(folder,password,body.get('keep') is True)
         return options()
     name=body.get('name') or ''
-    if action in ('verify','restore') and (not isinstance(name,str) or not PATTERN.fullmatch(name)):
+    if action in ('verify','restore') and (not isinstance(name,str) or not PATTERN.fullmatch(name.removesuffix('.idx') if cloud else name)):
         raise BackupError('请先选择备份')
     if action=='restore':
         if body.get('confirm')!=name:raise BackupError('恢复前请确认所选文件')
@@ -133,12 +133,12 @@ def snapshots(action,body):
         if BUSY:raise BackupError('已有任务在执行')
         progress('正在准备')
         BUSY=True
-    threading.Thread(target=job,args=(action,folder,cloud,name,password,body.get('keep') is True),
+    threading.Thread(target=job,args=(action,folder,cloud,name,password,body.get('keep') is True,body.get('incremental') is True),
                      daemon=False,name='linkhub-transfer').start()
     return dict(started=True)
 
 
-def job(action,folder,cloud,name,password,keep):
+def job(action,folder,cloud,name,password,keep,incremental=False):
     global BUSY
     handing_off=False
     try:
@@ -150,7 +150,15 @@ def job(action,folder,cloud,name,password,keep):
             remember(folder,password,keep)
             if cloud:
                 progress('本地备份已验证，正在上传加密文件')
-                try:get_remote().upload(file)
+                try:
+                    remote=get_remote()
+                    if incremental:
+                        index,sent,reused=delta.upload(remote,file,password)
+                        note=(f'新增上传 {sent/1048576:.2f} MiB，复用原始数据 {reused/1048576:.2f} MiB'
+                              if sent else '数据未变化，已复用已有云端版本，未上传新对象')
+                        progress('本地完整备份已校验。'+note,'done',index)
+                        return
+                    remote.upload(file)
                 except Exception:
                     progress('本地备份成功，OSS 上传失败。请检查 Bucket、区域和读写权限','error',file.name)
                     return
@@ -160,7 +168,10 @@ def job(action,folder,cloud,name,password,keep):
             if cloud:
                 progress('正在从 OSS 下载')
                 src=Path(temp)/name
-                get_remote().download(name,src)
+                if name.endswith('.idx'):
+                    delta.download(get_remote(),name,src,password)
+                else:
+                    get_remote().download(name,src)
             else:
                 src=folder/name
                 if not src.is_file() or src.is_symlink() or src.resolve()!=src:raise BackupError('找不到所选备份')

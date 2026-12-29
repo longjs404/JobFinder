@@ -142,6 +142,17 @@ class Snapshots(unittest.TestCase):
             mock.uploader.return_value.upload_file.side_effect=upload
             mock.downloader.return_value.download_file.side_effect=download
             mock.head_object.return_value.content_length=file.stat().st_size
+            from unittest.mock import Mock
+            payload = b'payload'
+            stream=Mock()
+            stream.read.side_effect=lambda:payload
+            mock.get_object.return_value=types.SimpleNamespace(body=stream,content_length=len(payload))
+            self.assertEqual(r.read_object('packs-v1/mock', 10),payload)
+            with self.assertRaises(s.BackupError):
+                r.read_object('packs-v1/mock',3)
+            mock.put_object.return_value=types.SimpleNamespace(status_code=200)
+            r.put_new('packs-v1/mock',payload)
+            self.assertTrue(mock.put_object.call_args.args[0].forbid_overwrite)
             r.upload(file)
             obj=types.SimpleNamespace(key='backups/'+file.name,size=file.stat().st_size)
             mock.list_objects_v2_paginator.return_value.iter_page.return_value=[types.SimpleNamespace(contents=[obj])]
@@ -149,3 +160,58 @@ class Snapshots(unittest.TestCase):
             r.download(file.name,dest)
             self.assertEqual(s.sha(dest),s.sha(file))
             with self.assertRaises(s.BackupError):r.download('../x',dest)
+
+
+    def test_delta_changed_blocks_and_shared_restore(self):
+        from pfinder import delta
+        class Bucket:
+            def __init__(self):
+                self.data = {}
+                self.retrieved = []
+            def listing(self):
+                return [{'name':n} for n in reversed(self.data) if n.endswith('.idx')]
+            def pack_sizes(self):
+                return {k:len(v) for k,v in self.data.items() if k.startswith(delta.PREFIX)}
+            def put_new(self, name, data):
+                assert name not in self.data
+                self.data[name]=data
+            def read_object(self,name,limit):
+                self.retrieved.append(name)
+                data=self.data[name]
+                assert len(data)<=limit
+                return data
+        b=Bucket()
+        pdf=self.plan.with_name('test.pdf')
+        payload=os.urandom(2*1024*1024)
+        pdf.write_bytes(payload)
+        self.plan.with_name('duplicate.pdf').write_bytes(payload)
+        name,first,reused=delta.upload(b,self.pack(),self.password)
+        self.assertGreaterEqual(reused,len(payload))
+        self.assertLess(first,3*1024*1024)
+        self.assertTrue(all(b'example' not in data and b'test.pdf' not in data for data in b.data.values()))
+        self.assertEqual(delta.upload(b,self.pack(),self.password)[1],0)
+        changed=payload[:90]+b'123'+payload[93:]
+        pdf.write_bytes(changed)
+        index,sent,_=delta.upload(b,self.pack(),self.password)
+        self.assertLess(sent,first//2)
+        print('Encrypted objects (bytes): first',first,'one changed block',sent,'unchanged 0')
+        self.assertNotEqual(index,name)
+        for version,expected in ((name,payload),(index,changed)):
+            dest=self.root/version
+            b.retrieved.clear()
+            delta.download(b,version,dest,self.password)
+            self.assertEqual(len(set(b.retrieved)),len(b.retrieved))
+            ready=self.root/(version+'-check')
+            meta,_=s.unpack(dest,self.password,ready,self.dirs)
+            s.check_required(meta)
+            self.assertEqual((ready/'LinkHub/reviewme/test.pdf').read_bytes(),expected)
+        with self.assertRaises(s.BackupError):
+            delta.download(b,index,self.root/'wrong','bad-password')
+        pack=next(iter(b.pack_sizes()))
+        b.data[pack]=b'x'*len(b.data[pack])
+        with self.assertRaises(s.BackupError):
+            delta.download(b,index,self.root/'bad',self.password)
+        del b.data[pack]
+        repaired,uploaded,_=delta.upload(b,self.pack(),self.password)
+        self.assertGreater(uploaded,0)
+        delta.download(b,repaired,self.root/'recovered',self.password)
