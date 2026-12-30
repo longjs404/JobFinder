@@ -63,7 +63,7 @@ class Unified(unittest.TestCase):
 
     def test_plain_no_account_credentials_and_recovery(self):
         with tempfile.TemporaryDirectory() as temp:
-            root=Path(temp)
+            root=Path(temp).resolve()
             dirs={app:root/app for app in [*s.REQUIRED,'LinkHub']}
             needle='sensitive-marker'
             for app,rel in s.REQUIRED.items():
