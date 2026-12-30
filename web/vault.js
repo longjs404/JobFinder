@@ -23,6 +23,7 @@ function show(s){
 function describe(){
   const f=items.find(v=>v.name===by('versions').value);
   by('selectedFile').textContent=f?f.name+(f.incremental?' · 增量备份（含共享数据包）':' · '+(f.size/1048576).toFixed(1)+' MB'):'';
+  by('restoreKey').disabled=!!f?.name.endsWith('-plain.zip');
   lock(busy);
 }
 async function list(){
@@ -36,22 +37,13 @@ async function list(){
     describe();
   }catch(e){if(id===seq)by('versions').innerHTML='<option value="">读取失败，请检查配置</option>';throw e}
 }
-function connection(){
- const form=by('bucketForm'),v=state.profiles.backup||{};
- by('backupSource').innerHTML='<option value="">单独设置</option>'+cloud.filter(id=>['both','oss'].includes(state.profiles[id]?.mode)).map(id=>'<option value="'+id+'">复用 '+app(id).name+' 存储桶和密钥</option>').join('');
- for(const k of ['region','endpoint','bucket','prefix','key','secret']){
-   const f=form.elements.namedItem(k);
-   f.value=v[k]||(k==='prefix'?'linkhub-backup/':'');
-   if(v.filled?.includes(k))f.placeholder='已保存，留空沿用';
- }
- toggle();
+function privacy(){
+ const plain=by('backupPrivacy').value==='plain';
+ by('plainHint').hidden=!plain;
+ by('protectedOptions').hidden=plain;
+ if(plain)by('vaultKey').value=by('vaultRepeat').value='';
 }
-function toggle(){
- for(const label of document.querySelectorAll('#bucketForm .connection')){
-  label.hidden=!!by('backupSource').value;
-  label.querySelector('input').disabled=label.hidden;
- }
-}
+by('backupPrivacy').onchange=privacy;
 async function monitor(){
  let retry=0;
  for(;;){
@@ -72,20 +64,25 @@ async function init(){
  defaults=await send('settings');
  by('folder').value=defaults.folder;
  by('rememberKey').checked=defaults.remembered;
- show(defaults);connection();
+ show(defaults);privacy();
  if(defaults.busy)await follow();else await list();
 }
 async function start(action,cloudTarget){
  if(busy)return;
  const name=by('versions').value,make=action==='backup';
  const password=by(make?'vaultKey':'restoreKey').value;
- if(make&&password!==by('vaultRepeat').value)throw Error('两次迁移密码不一致');
+ const plain=make&&by('backupPrivacy').value==='plain';
+ if(make&&!plain&&password!==by('vaultRepeat').value)throw Error('两次迁移密码不一致');
  const body={folder:by('folder').value.trim(),cloud:make?cloudTarget:by('origin').value==='oss',name,password,keep:by('rememberKey').checked,incremental:by('incremental').checked};
+ if(plain){
+  if(!confirm('明文 ZIP 不受密码保护。已排除应用保存的密钥、旧备份和缓存，但正文和附件仍可能包含隐私。'+(cloudTarget?'确认整包上传 OSS？':'确认保存到本机？')))return;
+  Object.assign(body,{plain:true,plainConfirm:'data-only',incremental:false,password:'',keep:false});
+ }
  if(action==='restore'){
-  if(!confirm('确认从 '+name+' 恢复六款软件？将先保存恢复前备份，替换同名数据并重启本机服务。'))return;
+  if(!confirm('确认从 '+name+' 恢复六款软件？将替换同名数据并重启本机服务。仅恢复可信文件。'))return;
   body.confirm=name;
  }
- if(make&&cloudTarget&&!state.profiles.backup)throw Error('请先展开下方的备份专用 OSS 配置并保存');
+ if(make&&cloudTarget&&!state.profiles.backup)throw Error('请先在统一同步保存账户');
  lock(true);
  try{
   await send(action,body);
@@ -95,13 +92,6 @@ async function start(action,cloudTarget){
   await follow();
  }catch(e){lock(false);throw e}
 }
-by('bucketForm').onsubmit=run(async e=>{
- e.preventDefault();
- const profile=await request('save',{app:'backup',mode:'oss',...Object.fromEntries(new FormData(e.currentTarget))});
- state.profiles.backup=profile.profile;connection();notice('备份专用 OSS 方案已在本机加密保存。');
- if(by('origin').value==='oss')await list();
-});
-by('backupSource').onchange=toggle;
 by('origin').onchange=run(list);by('folder').onchange=run(list);by('versions').onchange=describe;
 bind('reloadVault',list);
 bind('defaultFolder',async()=>{by('folder').value=defaults.default;await list()});
@@ -119,7 +109,7 @@ document.addEventListener('click',run(async e=>{
  const id=e.target.closest('button')?.dataset.tab;
  if(!id||!state)return;
  if(id==='vault')await init();
- else{by('vaultKey').value=by('vaultRepeat').value=by('restoreKey').value='';by('bucketForm').reset()}
+ else{by('vaultKey').value=by('vaultRepeat').value=by('restoreKey').value=''}
  if(id==='network')await model();
 }));
 })();

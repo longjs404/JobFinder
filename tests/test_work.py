@@ -12,6 +12,16 @@ from pfinder import db, pipeline, scheduler, work
 from pfinder.server import app
 from linkhub import Hub, read, write
 
+# Keep the disposable server's thread-local handles until all requests finish.
+_connections=[]
+_open=db._connect
+def _track():
+    connection=_open()
+    _connections.append(connection)
+    return connection
+db._connect=_track
+
+
 
 class TestFinder(unittest.TestCase):
     @classmethod
@@ -24,6 +34,9 @@ class TestFinder(unittest.TestCase):
         import gc, logging
         cls.client.close()
         db.conn().close()
+        db._connect=_open
+        for handle in _connections:handle.close()
+        _connections.clear()
         logging.shutdown()
         gc.collect()
         tmp.cleanup()

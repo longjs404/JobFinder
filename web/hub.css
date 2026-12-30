@@ -14,3 +14,12 @@
 .restore{color:#92421d;border-color:#dda385}.vaultExtra{margin:15px 0;border:1px solid #dae5e3;background:white;padding:18px 21px;border-radius:12px}.vaultExtra p{margin:12px 0}
 #aiInfo{margin:13px 0}#aiBox{margin-top:16px}#modelBadge{color:#116c66}.bar nav{overflow-x:auto}
 @media(max-width:840px){.vaultGrid{grid-template-columns:1fr}nav{flex-wrap:wrap}#vault input,#vault select{font-size:16px}}
+
+.channels{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px;margin:4px 0 20px}
+.channels div{background:#eff6f4;border-radius:12px;padding:15px;color:#17635b}
+.channels small,.object small{display:block;margin-top:4px;overflow-wrap:anywhere}
+.accountCard fieldset{border:1px solid #d3e1df;border-radius:12px;padding:16px;margin:0 0 18px;min-width:0}
+.cloudBar{margin-top:22px}.danger{color:#ab3626;border-color:#e3beb7}
+.object{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;padding:12px 4px;border-top:1px solid #dce6e3;overflow-wrap:anywhere}
+.object input{width:18px;height:18px;margin:0}
+@media(max-width:740px){.bar nav{display:flex;overflow:auto}.bar nav button{flex-shrink:0}.cloudBar{flex-wrap:wrap}}

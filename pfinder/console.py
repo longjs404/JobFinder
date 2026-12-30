@@ -16,7 +16,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 
 from linkhub import read
-from . import config, paths, work
+from . import config, paths, work, account
 import csv
 import io
 from suite_background import APPS, portable
@@ -49,6 +49,10 @@ def protect(raw, decrypt=False):
 
 
 def load():
+    return account.expand(raw())
+
+
+def raw():
     if not VAULT.exists():
         return {}
     obj = json.loads(protect(VAULT.read_bytes(), True))
@@ -234,10 +238,14 @@ def status():
             routes=list(info['apps'].get(app,{}).get('routes',{}).values()),
             pending=len(list(box.glob('*.json'))), failed=len(list((box/'failed').glob('*.json')))))
     try:
-        with LOCK:profiles={k:public(v) for k,v in load().items()}
+        with LOCK:
+            doc=raw()
+            profiles={k:public(v) for k,v in account.expand(doc).items()}
+            shared=account.overview(doc)
         warning=''
     except (OSError,ValueError):
         profiles={}
+        shared=account.overview({})
         warning='本机加密配置不可用，原件保留。'
     parent=paths.ROOT.parent
     im=portable(parent,'InterviewMate')
@@ -247,7 +255,7 @@ def status():
            ('InterviewMate · 手机','TCP '+str(mobile)+' · UDP 8797'),
            ('ResearchNoteHub · 可选','TCP '+str(port(parent/'ResearchNoteHub/ResearchNoteHub.json','',8764))),
            ('HydroSpeakHub · 可选','TCP '+str(port(parent/'HydroSpeakHub/hub_data/config.json','server',8790)))]
-    return dict(apps=apps,root=str(root),profiles=profiles,warning=warning,plan=info['plan'],ports=ports,services=services)
+    return dict(apps=apps,root=str(root),profiles=profiles,account=shared,warning=warning,plan=info['plan'],ports=ports,services=services)
 
 
 @router.get('/api/linkhub/icon/{app}')
@@ -284,6 +292,20 @@ async def manage(action:str,request:Request):
             fn={'research':research.action,'pair':pairing.action,'model':models.action}[group]
             result=await run_in_threadpool(fn,op,app,body)
             return JSONResponse(result,headers={'Cache-Control':'no-store','Pragma':'no-cache'})
+        if action in ('account-save','history-list','history-delete'):
+            from . import history, transfer
+            from starlette.concurrency import run_in_threadpool
+            def change():
+                with LOCK:
+                    if transfer.active():raise ValueError('备份或恢复中，请稍后操作')
+                    if action=='account-save':
+                        saved=account.compose(raw(),body)
+                        if len(json.dumps(saved,ensure_ascii=False).encode())>32768:raise ValueError('账户内容过长')
+                        save(saved)
+                        return dict(ok=True)
+                    return history.action(action,app,body)
+            response=await run_in_threadpool(change)
+            return JSONResponse(response,headers={'Cache-Control':'no-store'})
         if action.startswith('transfer-'):
             from . import transfer
             from starlette.concurrency import run_in_threadpool
@@ -312,7 +334,10 @@ async def manage(action:str,request:Request):
             return {'ok':True}
         if app not in (*CLOUD,'backup'):raise ValueError('该应用没有独立的 OSS 配置')
         with LOCK:
-            saved=load()
+            doc=raw()
+            saved=account.expand(doc)
+            if account.unified(doc) and action in ('save','forget'):
+                raise ValueError('已由 LinkHub 统一管理，请在统一账户修改')
             if app=='backup' and (action=='copy' or body.get('code') or
                                   (action=='save' and body.get('mode')!='oss')):
                 raise ValueError('整套备份请单独填写 OSS 参数')

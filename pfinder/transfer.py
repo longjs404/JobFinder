@@ -9,7 +9,7 @@ import threading
 import time
 from datetime import datetime
 from . import paths, work, console, db, config, engine, delta
-from .snapshots import (BackupError, Remote, PATTERN, roots, safe_folder, archive,
+from .snapshots import (BackupError, Remote, valid_name, PLAIN, roots, safe_folder, archive,
                         unpack, check_required, replace_data)
 from suite_background import APPS
 
@@ -66,14 +66,14 @@ def source_folder(body):
 def get_remote():
     with console.LOCK:
         p=console.load().get('backup',{})
-    if p.get('mode')!='oss':raise BackupError('请先在备份与恢复页面保存专用 OSS 方案')
+    if p.get('mode')!='oss':raise BackupError('请先在扫码与同步保存统一 OSS 账户')
     return Remote(p)
 
 
 def listing(folder):
     if not folder.exists():return []
-    return sorted([dict(name=p.name,size=p.stat().st_size) for p in folder.glob('LinkHub-*.lhb')
-                   if PATTERN.fullmatch(p.name) and p.is_file() and not p.is_symlink() and p.resolve()==p],
+    return sorted([dict(name=p.name,size=p.stat().st_size) for p in folder.glob('LinkHub-*')
+                   if valid_name(p.name) and p.is_file() and not p.is_symlink() and p.resolve()==p],
                   key=lambda v:v['name'],reverse=True)
 
 
@@ -86,7 +86,7 @@ def check_idle():
 
 
 def profiles():
-    with console.LOCK:return console.load()
+    with console.LOCK:return console.raw()
 
 
 def public_error(e):
@@ -113,17 +113,21 @@ def snapshots(action,body):
     cloud=body.get('cloud') is True
     if action=='list':
         return dict(items=get_remote().listing() if cloud else listing(folder))
-    password=body.get('password') or device().get('password','')
+    name=body.get('name') or ''
+    plain=(body.get('plain') is True if action=='backup' else
+           action in ('verify','restore') and isinstance(name,str) and bool(PLAIN.fullmatch(name)))
+    if plain and action=='backup' and body.get('plainConfirm')!='data-only':
+        raise BackupError('请先确认明文备份范围')
+    password=None if plain else body.get('password') or device().get('password','')
     if action=='preferences' and body.get('forget') is True:
         remember(folder,'',False)
         return options()
-    if not isinstance(password,str) or not 10<=len(password)<=256:
+    if not plain and (not isinstance(password,str) or not 10<=len(password)<=256):
         raise BackupError('请设置至少 10 个字符的迁移密码。换机时仍需要原密码')
     if action=='preferences':
         remember(folder,password,body.get('keep') is True)
         return options()
-    name=body.get('name') or ''
-    if action in ('verify','restore') and (not isinstance(name,str) or not PATTERN.fullmatch(name.removesuffix('.idx') if cloud else name)):
+    if action in ('verify','restore') and not valid_name(name,cloud):
         raise BackupError('请先选择备份')
     if action=='restore':
         if body.get('confirm')!=name:raise BackupError('恢复前请确认所选文件')
@@ -144,15 +148,19 @@ def job(action,folder,cloud,name,password,keep,incremental=False):
     try:
         dirs=roots(paths.ROOT,work.hub.root)
         if action=='backup':
-            try:sync=profiles()
+            try:sync=None if password is None else profiles()
             except (ValueError,OSError):raise BackupError('原同步方案无法解密，请先保留并检查凭据文件')
-            file=archive(dirs,folder,password,sync,progress)
-            remember(folder,password,keep)
+            plain=password is None
+            file=archive(dirs,folder,password,sync,progress,plain=plain)
+            if plain:
+                previous=device().get('password','')
+                remember(folder,previous,bool(previous))
+            else:remember(folder,password,keep)
             if cloud:
-                progress('本地备份已验证，正在上传加密文件')
+                progress('本地备份已验证，正在上传')
                 try:
                     remote=get_remote()
-                    if incremental:
+                    if incremental and not plain:
                         index,sent,reused=delta.upload(remote,file,password)
                         note=(f'新增上传 {sent/1048576:.2f} MiB，复用原始数据 {reused/1048576:.2f} MiB'
                               if sent else '数据未变化，已复用已有云端版本，未上传新对象')
@@ -162,7 +170,7 @@ def job(action,folder,cloud,name,password,keep,incremental=False):
                 except Exception:
                     progress('本地备份成功，OSS 上传失败。请检查 Bucket、区域和读写权限','error',file.name)
                     return
-            progress('已完成加密备份和还原校验'+('，已上传 OSS' if cloud else ''),'done',file.name)
+            progress(('明文备份已排除凭据并验证' if plain else '已完成加密备份和还原校验')+('，已上传 OSS' if cloud else ''),'done',file.name)
             return
         with tempfile.TemporaryDirectory(prefix='lh-preview-') as temp:
             if cloud:
@@ -176,7 +184,7 @@ def job(action,folder,cloud,name,password,keep,incremental=False):
                 src=folder/name
                 if not src.is_file() or src.is_symlink() or src.resolve()!=src:raise BackupError('找不到所选备份')
             progress('检查密码、文件和数据库一致性')
-            meta,_=unpack(src,password,Path(temp)/'verify',dirs)
+            meta,_=unpack(src,password,Path(temp)/'verify',dirs,plain=password is None)
             check_required(meta)
             if action=='verify':
                 progress('验证通过，共 '+str(len(meta['files']))+' 个文件，六款软件数据齐全','done',name)
@@ -201,7 +209,7 @@ def job(action,folder,cloud,name,password,keep,incremental=False):
                 pending.unlink(missing_ok=True)
                 raise
             handing_off=True
-            progress('校验完成，正在创建恢复前备份并重启本机服务','restarting',name)
+            progress('校验完成，正在切换数据并重启本机服务','restarting',name)
             try:engine.stop()
             finally:os._exit(0)
     except Exception as e:
@@ -269,17 +277,15 @@ def apply_restore(pending,folder,password):
     folder=safe_folder(folder,dirs)
     with tempfile.TemporaryDirectory(prefix='lh-recover-') as tmp:
         restored=Path(tmp)/'ready'
-        meta,sync=unpack(pending,password,restored,dirs)
+        meta,sync=unpack(pending,password,restored,dirs,plain=password is None)
         check_required(meta)
         running=console.processes()
         if any(n.lower()+'.exe' in running for n in APPS):raise BackupError('检测到客户端重新启动，已取消恢复')
-        before=archive(dirs,folder,password,profiles(),progress,strict=False)
+        before=None if password is None else archive(dirs,folder,password,profiles(),progress,strict=False)
         files=list(meta['files'])
         if sync:
-            local=profiles()
-            for name,profile in sync.items():
-                if name not in console.CLOUD:continue
-                local[name]=console.validate(name,profile,{})
+            from .account import restore
+            local=restore(profiles(),sync)
             value=console.protect(json.dumps(local).encode())
             (restored/'JobFinder/data/linkhub-profiles.dpapi').write_bytes(value)
             files.append('JobFinder/data/linkhub-profiles.dpapi')
@@ -293,6 +299,6 @@ def apply_restore(pending,folder,password):
                     value.setdefault('server',{})['port']=int(config.get('server.port',8766))
                 else:value.pop('scheme_exe',None)
                 file.write_text(json.dumps(value,ensure_ascii=False,indent=2),'utf8')
-        progress('恢复前已另存 '+before.name+'，正在切换数据')
+        progress('正在切换已验证的应用数据')
         replace_data(dirs,restored,files)
-        return before.name
+        return before.name if before else None
