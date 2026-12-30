@@ -74,6 +74,8 @@ class Unified(unittest.TestCase):
                     db.execute('CREATE TABLE meta (k TEXT PRIMARY KEY,v TEXT)')
                     db.execute('INSERT INTO meta VALUES (?,?)',('local_settings',json.dumps(dict(hub_token=needle,theme='light'))))
                     db.execute('INSERT INTO meta VALUES (?,?)',('api_key',needle))
+                    db.execute('CREATE TABLE settings_synced (id TEXT PRIMARY KEY,value TEXT,fv TEXT)')
+                    db.execute('INSERT INTO settings_synced VALUES (?,?,?)',('app',json.dumps(dict(secret=needle)), '{}'))
                     db.commit()
                     db.close()
                 else:

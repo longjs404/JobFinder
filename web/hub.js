@@ -60,7 +60,7 @@ function editor(){
  $('#sharedEndpoint').value=v.endpoint||'';
  $('#sharedKey').placeholder=$('#sharedSecret').placeholder=v.bucket?'已保存，留空沿用':'必填';
  $('#channelPassword').placeholder=a.encrypted?'已保存，留空沿用':'至少 6 个字符';
- $('#sharedMinutes').value=a.minutes||30;$('#sharedAuto').value=a.auto||'auto';
+ $('#sharedMinutes').value=a.minutes||30;$('#sharedAuto').value=a.auto==='manual'?'manual':'auto';
  $('#syncPrivacy').value=a.encrypted?'password':'plain';
  $('#channels').innerHTML=Object.entries(a.prefixes||{}).map(([id,path])=>'<div><b>'+esc(id==='backup'?'六款软件备份':app(id)?.name)+'</b><small>'+esc(path)+'</small></div>').join('');
  privacy();

@@ -50,9 +50,9 @@
 <label>AccessKey Secret<input name="secret" id="sharedSecret" type="password" autocomplete="new-password"></label>
 </div></fieldset>
 <div class="fieldgrid">
-<label>同步方式<select name="auto" id="sharedAuto"><option value="auto">修改后自动同步</option><option value="manual">仅手动同步</option><option value="inherit">沿用各设备开关</option></select></label>
+<label>同步方式<select name="auto" id="sharedAuto"><option value="auto">修改后自动同步</option><option value="manual">仅手动同步</option></select></label>
 <label>最后一次修改后等待（分钟）<input type="number" name="minutes" id="sharedMinutes" value="30" min="1" max="1440" required></label>
-<label>日常数据保护<select name="encryption" id="syncPrivacy"><option value="plain">不额外加密</option><option value="password">使用同步口令加密</option></select></label>
+<label>日常数据保护<select name="encryption" id="syncPrivacy"><option value="plain">不额外加密 · 对象内容可读</option><option value="password">使用同步口令加密</option></select></label>
 <label id="syncPassword">同步口令<input type="password" name="password" minlength="6" maxlength="256" autocomplete="new-password" id="channelPassword"></label>
 </div>
 <p class="help">ReviewMe 和 ResearchNote 使用以上保护方式。切换前请确认旧数据的口令，历史文件不会自动转换。HydroSpeak 中转保留设备认证与传输保护。</p>
