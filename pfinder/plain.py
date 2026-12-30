@@ -52,6 +52,7 @@ def _database(file):
                 if table not in names:continue
                 cols={r[1] for r in db.execute('PRAGMA table_info('+table+')')}
                 k,v=('k','v') if 'k' in cols else ('key','value')
+                if {'id','value'} <= cols:k,v='id','value'
                 if not {k,v}<=cols:raise BackupError('无法确认设置表结构，已停止明文备份')
                 for name,val in db.execute(f'SELECT {k},{v} FROM {table}').fetchall():
                     if sensitive(name) or isinstance(val,bytes) or (isinstance(val,str) and CODES.search(val)):

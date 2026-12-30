@@ -25,7 +25,7 @@ def expand(doc):
 def overview(doc):
     source=preferred(doc)
     return dict(managed=unified(doc),minutes=doc.get('minutes',30),
-                auto=doc.get('auto','inherit'),prefixes=PREFIXES,
+                auto=doc.get('auto','auto'),prefixes=PREFIXES,
                 source=source,encrypted=bool(doc.get('passwords',{}).get('reviewme')),
                 port=doc.get('port',8790))
 
