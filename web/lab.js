@@ -99,14 +99,14 @@ async function pairing(){
   const r=await request('pair-options');
   el('lanAddress').innerHTML=r.ips.map(ip=>opt(ip,ip)).join('')||opt('','未检测到局域网地址');
   el('pairs').innerHTML=r.items.map(p=>'<div><b>'+esc(p.label)+'</b><p>'+esc(p.reason||(p.port?'TCP '+p.port+(p.online?' · 监听中':' · 服务未启动'):'OSS 配置'))+'</p><div class="buttons">'+
-    (!p.online&&['researchnote','hydrospeak'].includes(p.id)?'<button data-service="'+p.id+'hub">启动服务</button>':'')+
+    (p.port&&!p.online&&['researchnote','hydrospeak'].includes(p.id)?'<button data-service="'+p.id+'hub">启动服务</button>':'')+
     '<button data-qr="'+p.id+'" data-title="'+esc(p.label)+'" '+(p.reason?'disabled':'')+'>显示二维码</button></div></div>').join('');
 }
 bind('refreshPair',pairing);
 el('lanAddress').onchange=hide;
 async function qr(b){
   const app=b.dataset.qr;
-  if(!confirm('仅在自己的手机上扫描。'+(app==='reviewme'?'二维码含 OSS 密钥和同步口令。':'二维码含服务地址和配对口令。')+'隐藏后凭据仍有效，切勿分享截图。'))return;
+  if(!confirm('仅在自己的手机上扫描。'+(app!=='interviewmate'?'二维码含 OSS 密钥和同步口令。':'二维码含服务地址和配对口令。')+'隐藏后凭据仍有效，切勿分享截图。'))return;
   hide();const now=qrVersion;
   const r=await request('pair-code',{app,address:el('lanAddress').value,confirm:app});
   if(now!==qrVersion||document.hidden)return;

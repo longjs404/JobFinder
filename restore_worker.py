@@ -26,7 +26,7 @@ def run(data):
     time.sleep(.6)
     try:
         undo=transfer.apply_restore(pending, Path(data['folder']),data['password'])
-        transfer.progress('已恢复。恢复前另存为 '+undo+'，可启动客户端核对','done',data['name'])
+        transfer.progress(('已恢复。恢复前另存为 '+undo if undo else '已恢复明文数据，请在 LinkHub 核对本机账户'),'done',data['name'])
     except Exception as e:
         transfer.progress(transfer.public_error(e),'error')
     finally:

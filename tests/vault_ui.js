@@ -28,7 +28,7 @@ async function tab(tab){for(const f of events)await f({target:{closest:()=>({dat
 setImmediate(async()=>{
  await tab('vault');
  assert.equal(id('folder').value,folder);
- assert.match(id('backupSource').innerHTML,/ReviewMe/);
+ assert.equal(id('plainHint').hidden,true);
  assert.match(id('versions').innerHTML,/abcdef12/);
  id('vaultKey').value='testing-password';
  await id('backupLocal').onclick();

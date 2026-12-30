@@ -6,7 +6,7 @@ import json
 import socket
 import zlib
 from urllib.parse import urlencode
-from . import paths,console
+from . import paths,console,account
 from suite_background import portable
 
 NAMES={'researchnote':'ResearchNote','hydrospeak':'HydroSpeak','interviewmate':'InterviewMate','reviewme':'ReviewMe'}
@@ -21,6 +21,12 @@ def addresses():
 
 def source(app):
     parent=paths.ROOT.parent
+    if app in console.CLOUD:
+        with console.LOCK:doc=console.raw()
+        if account.unified(doc):
+            profile=account.expand(doc)[app]
+            profile['policy']=dict(target=app,managed=True,auto=doc['auto'],minutes=doc['minutes'])
+            return (doc['port'] if app=='hydrospeak' else None),profile['token'],profile
     if app=='reviewme':
         with console.LOCK:
             profile=console.load().get('reviewme',{})
@@ -45,7 +51,14 @@ def source(app):
 
 def encode(app,address):
     port,token,profile=source(app)
-    if app=='reviewme':
+    if profile.get('policy'):
+        data=console.connection(app,profile)[4:]
+        doc=json.loads(zlib.decompress(base64.urlsafe_b64decode(data+'='*(-len(data)%4))))
+        doc['a']=profile['policy']
+        if app=='hydrospeak' and address:
+            if address not in addresses():raise ValueError('请选择电脑当前的局域网地址')
+            doc['u']=['http://'+address+':'+str(port)]
+    elif app=='reviewme':
         if profile.get('mode')!='oss':raise ValueError('请在同步配置中保存 ReviewMe OSS 方案')
         msg=console.connection(app,profile)
         data=msg[4:]

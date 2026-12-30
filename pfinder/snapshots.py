@@ -35,6 +35,14 @@ RUNTIME = ('.exe','.com','.ps1','.bat','.cmd','.dll','.lnk','.url','.msi','.pyd'
 DBS = {v for v in REQUIRED.values() if v.endswith('.db')}
 
 
+PLAIN = re.compile(r'LinkHub-[0-9]{8}-[0-9]{6}-[0-9a-f]{8}-plain\.zip')
+
+
+def valid_name(name,cloud=False):
+    return isinstance(name,str) and bool(PLAIN.fullmatch(name) or PATTERN.fullmatch(
+        name.removesuffix('.idx') if cloud else name))
+
+
 class BackupError(ValueError):
     pass
 
@@ -173,9 +181,13 @@ def unseal(src,out,password):
             except InvalidTag:raise BackupError('迁移密码错误或备份已损坏，原数据未改动') from None
 
 
-def archive(dirs,target,password,profiles=None,notify=lambda _:None,strict=True):
+def archive(dirs,target,password,profiles=None,notify=lambda _:None,strict=True,plain=False):
+    from .plain import allowed_plain,sanitize
     target.mkdir(exist_ok=True,parents=True)
     name='LinkHub-'+datetime.now().strftime('%Y%m%d-%H%M%S')+'-'+uuid.uuid4().hex[:8]+'.lhb'
+    if plain:
+        name=name[:-4]+'-plain.zip'
+        profiles=None
     final=target/name
     part=target/(name+'.part')
     counts={}
@@ -190,10 +202,12 @@ def archive(dirs,target,password,profiles=None,notify=lambda _:None,strict=True)
                     if path.casefold() in seen:raise BackupError('存在同名文件')
                     seen.add(path.casefold())
                     app,rel=path.split('/',1)
+                    if plain and not allowed_plain(app,rel):continue
                     if app not in counts:notify('复制并校验 '+app)
                     counts[app]=counts.get(app,0)+1
                     f=tmp/'item'
                     copy_data(src,f,rel)
+                    if plain:sanitize(f,rel)
                     listing[path]=[f.stat().st_size,sha(f)]
                     z.write(f,path)
                     f.unlink()
@@ -201,10 +215,14 @@ def archive(dirs,target,password,profiles=None,notify=lambda _:None,strict=True)
                     z.writestr('sync.json',json.dumps(profiles,ensure_ascii=False).encode())
                 z.writestr('manifest.json',json.dumps({'format':1,'created':datetime.now().isoformat(timespec='seconds'),
                            'apps':list(dirs),'shared_folder':str(dirs.get('LinkHub','')),'files':listing},ensure_ascii=False).encode())
-            notify('加密并验证可恢复性')
-            seal(raw,part,password)
+            if plain:
+                notify('核对明文文件和数据库')
+                shutil.copyfile(raw,part)
+            else:
+                notify('加密并验证可恢复性')
+                seal(raw,part,password)
             raw.unlink()
-            data,_=unpack(part,password,tmp/'verified',dirs)
+            data,_=unpack(part,password,tmp/'verified',dirs,plain=plain)
             if strict:check_required(data)
             if final.exists():raise BackupError('备份重名')
             part.rename(final)
@@ -213,11 +231,13 @@ def archive(dirs,target,password,profiles=None,notify=lambda _:None,strict=True)
         if part.exists():part.unlink()
 
 
-def unpack(src,password,dest,dirs):
+def unpack(src,password,dest,dirs,plain=False):
+    from .plain import allowed_plain
     dest.mkdir(parents=True,exist_ok=False)
     with tempfile.TemporaryDirectory(prefix='lh-check-') as tmp:
         raw=Path(tmp)/'archive.zip'
-        unseal(src,raw,password)
+        if plain:raw=src
+        else:unseal(src,raw,password)
         with zipfile.ZipFile(raw) as z:
             info=z.infolist()
             if len(info)>250000 or sum(e.file_size for e in info)>MAX_BYTES or len({e.filename.casefold() for e in info})!=len(info):
@@ -229,11 +249,13 @@ def unpack(src,password,dest,dirs):
             if set(listing)!=(set(z.namelist())-{'manifest.json','sync.json'}):raise BackupError('文件清单不完整')
             profiles=None
             if 'sync.json' in z.namelist():
+                if plain:raise BackupError('明文包不允许附带凭据')
                 if z.getinfo('sync.json').file_size>1024**2:raise BackupError('配置异常')
                 profiles=json.loads(z.read('sync.json'))
                 if not isinstance(profiles,dict):raise BackupError('配置异常')
             for path,(size,checksum) in listing.items():
                 app,rel=path.split('/',1)
+                if plain and not allowed_plain(app,rel):raise BackupError('明文包包含不允许的文件')
                 if app not in dirs or not allowed(app,rel) or z.getinfo(path).file_size!=size:
                     raise BackupError('备份路径或文件大小不符合要求')
                 f=dest/path
@@ -344,7 +366,7 @@ class Remote:
         for page in self.client.list_objects_v2_paginator().iter_page(req):
             for obj in page.contents or []:
                 name=obj.key.removeprefix(self.prefix)
-                if PATTERN.fullmatch(name.removesuffix('.idx')):
+                if valid_name(name,cloud=True):
                     rows.append({'name':name,'size':obj.size,'incremental':name.endswith('.idx')})
         return sorted(rows,key=lambda item:item['name'],reverse=True)
 
@@ -369,7 +391,7 @@ class Remote:
             return data
 
     def upload(self,src):
-        if not PATTERN.fullmatch(src.name):raise BackupError('无法识别的文件名')
+        if not valid_name(src.name):raise BackupError('无法识别的文件名')
         key=self.prefix+src.name
         self.client.uploader().upload_file(self.oss.PutObjectRequest(bucket=self.bucket,key=key,
             content_type='application/octet-stream',forbid_overwrite=True), str(src))
@@ -377,7 +399,7 @@ class Remote:
         if int(result.content_length)!=src.stat().st_size:raise BackupError('OSS 文件大小校验未通过，已保留本地文件')
 
     def download(self,name,dest):
-        if not PATTERN.fullmatch(name):raise BackupError('无法识别的文件名')
+        if not valid_name(name):raise BackupError('无法识别的文件名')
         key=self.prefix+name
         size=int(self.client.head_object(self.oss.HeadObjectRequest(bucket=self.bucket,key=key)).content_length)
         if not 0<size<=MAX_BYTES:raise BackupError('云端备份大小异常')
